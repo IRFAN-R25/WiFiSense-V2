@@ -7,6 +7,10 @@ import json
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+load_dotenv(override=False)
+
 from backend.acquisition.recorder import AcquisitionSessionRunner
 from backend.hardware.models import DataSourceType
 from backend.hardware.simulator import SimulatedCSIAdapter

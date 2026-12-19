@@ -75,7 +75,7 @@ Every recording and report must carry one explicit provenance tag: **`REAL`**, *
 - **Included public verification fixtures (already documented in `datasets/raw/README.md`, download locally if cloning fresh):**
   - **Zenodo `7791532` (`CC BY 4.0`, 30-subchannel `.mat`):** `walking.zip`, `standing.zip`, `empty.zip` (`https://doi.org/10.5281/zenodo.7791532`). Used strictly for pipeline verification (`standing`/`walking`/`empty` come from separate recording sessions).
   - **Hugging Face `ilyakolosov/WIFI-CSI-Dataset` (`mit` metadata, 64-subcarrier ESP32 `CSI_DATA`):** `label_00..03` trials (`https://huggingface.co/datasets/ilyakolosov/WIFI-CSI-Dataset`). Used strictly for wire-format and irregular timing verification.
-- **Included deterministic test fixture (tracked):** `datasets/recordings/sim_phase1_smoke.jsonl` (`SIMULATED`) so replay and tests work immediately on a fresh clone.
+- **Simulated replay on a fresh clone:** `datasets/recordings/` is git-ignored; generate a sample local file anytime with `python run.py simulate` (or run the built-in simulated stream generator directly from the dashboard **Live** page or `python scripts\run_replay_demo.py`).
 - **Manual Fall Dataset Downloads (Optional):** Public CSI fall datasets (`FallDeFi`, `UT-HAR`, `CSI-Bench`) require manual browser/Kaggle downloads into `datasets/raw/` under their respective licences; **never mix 30-subchannel `.mat` files with 64-subcarrier ESP32 captures in one model**.
 - **Real Volunteer Trials:** Follow [documentation/data_collection_protocol.md](documentation/data_collection_protocol.md) and validate manifests via `scripts/create_recording_session.py`.
 
@@ -87,13 +87,14 @@ Every recording and report must carry one explicit provenance tag: **`REAL`**, *
    ```powershell
    Copy-Item .env.example .env
    ```
-2. Edit `.env` (or set environment variables in PowerShell before running) with a random `32+` char signing secret and first-run admin credentials (**the API refuses to start without `WIFISENSE_SECRET_KEY` unless `WIFISENSE_DEV_MODE=true` is explicitly set**):
-   ```powershell
-   $env:WIFISENSE_SECRET_KEY="replace_with_a_strong_random_64_char_hex_secret"
-   $env:WIFISENSE_ADMIN_USER="admin"
-   $env:WIFISENSE_ADMIN_PASSWORD="ReplaceWithStrongPassword!2026"
+2. Edit `.env` (loaded automatically via `python-dotenv` on startup without overriding shell variables) with a random `32+` char signing secret and first-run admin credentials (**the API refuses to start without `WIFISENSE_SECRET_KEY` unless `WIFISENSE_DEV_MODE=true` is explicitly set**):
+   ```ini
+   WIFISENSE_SECRET_KEY=replace_with_a_strong_random_64_char_hex_secret
+   WIFISENSE_ADMIN_USER=admin
+   WIFISENSE_ADMIN_PASSWORD=ReplaceWithStrongPassword!2026
    ```
-3. Initialize the SQLite database (`--reset` recreates an empty clean DB):
+   *(Or set them directly in the current PowerShell session using `$env:WIFISENSE_SECRET_KEY=...`.)*
+3. Initialize the SQLite database (`--reset` recreates an empty clean DB; note that on a fresh clone without untracked `.joblib` bundles, `Active model: none` is expected and replay verification runs safely in `signal_only` Stage 1 mode):
    ```powershell
    python scripts\setup_db.py
    ```
@@ -165,7 +166,7 @@ Wifisense/
     verification/    # Stage 1 candidate, Stage 2 temporal consistency, calibrated decisions
   frontend/          # 7-page Streamlit dashboard + thin authenticated API client
   config/            # default_config.yaml (no hardcoded pipeline magic numbers)
-  datasets/          # raw/ (git-ignored), recordings/ (smoke fixture), uploads/, wifisense.db
+  datasets/          # raw/ & recordings/ (git-ignored), uploads/, wifisense.db
   trained_models/    # SHA-256 verified manifests, metadata, reports (.joblib git-ignored)
   evaluation/        # Preprocessing plots, feature summaries, baseline/ablation/final reports
   scripts/           # setup_db, check_hardware, train_baseline, run_replay_demo, session manifest

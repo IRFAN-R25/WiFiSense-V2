@@ -7,6 +7,8 @@ import os
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -15,6 +17,7 @@ from backend.api.service import PipelineService
 
 
 def main() -> int:
+    load_dotenv(override=False)
     parser = argparse.ArgumentParser(description="Initialize Wi-FiSense SQLite database.")
     parser.add_argument("--db-path", default="datasets/wifisense.db")
     parser.add_argument("--reset", action="store_true", help="Remove existing DB file before initializing.")

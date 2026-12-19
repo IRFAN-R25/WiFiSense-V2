@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 from typing import Any, Optional
 
+from dotenv import load_dotenv
+
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -94,6 +96,7 @@ def create_app(
     evaluation_dir: str | Path = "evaluation",
 ) -> FastAPI:
     """Create and configure the hardened FastAPI instance owning Wi-FiSense."""
+    load_dotenv(override=False)
     resolved_db = db_path if db_path is not None else os.environ.get("WIFISENSE_DB_PATH", "datasets/wifisense.db")
     app = FastAPI(title="Wi-FiSense API", version="0.7.0", docs_url=None, redoc_url=None)
     svc = PipelineService(
