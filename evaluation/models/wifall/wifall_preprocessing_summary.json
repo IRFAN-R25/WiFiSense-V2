@@ -1,0 +1,40 @@
+{
+  "source_type": "PUBLIC DATASET",
+  "dataset": "RS2002/WiFall",
+  "total_csv_files": 928,
+  "files_with_windows": 927,
+  "skipped_files_count": 1,
+  "skipped_files_sample": [
+    {
+      "session_id": "ID5_walk_2023-11-12_20-11-54-398_104_1",
+      "reason": "shorter_than_window",
+      "frames": 268,
+      "duration_s": 1.811
+    }
+  ],
+  "total_windows": 2107,
+  "insufficient_quality_windows": 4,
+  "windows_per_class": {
+    "fall_like": 1044,
+    "walking": 269,
+    "other_normal": 266,
+    "standing": 265,
+    "sitting": 263
+  },
+  "windows_per_person": {
+    "ID0": 75,
+    "ID1": 76,
+    "ID2": 1430,
+    "ID3": 72,
+    "ID4": 76,
+    "ID5": 75,
+    "ID6": 77,
+    "ID7": 75,
+    "ID8": 77,
+    "ID9": 74
+  },
+  "extraction_elapsed_s": 44.52,
+  "window_seconds": 2.0,
+  "stride_seconds": 0.5,
+  "normalization_mode": "session_baseline"
+}

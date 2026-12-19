@@ -95,6 +95,18 @@ Runners implemented in `backend/models/cross_eval.py` and executed via `scripts/
 
 ---
 
+## 6b. Phase 9-Lite — `PUBLIC DATASET` Evaluation (`RS2002/WiFall`, Single Room, 10 People)
+
+- **Source & Scope:** `PUBLIC DATASET` (`https://huggingface.co/datasets/RS2002/WiFall`, `arXiv:2412.04783`; licence not stated — non-commercial academic evaluation with citation only). ESP32-S3, `52` subcarriers (`104` ints), single meeting room, `10` participants (`ID0`–`ID9`), `927` usable `~3 s` CSV files (`2,107` windows, `2,103` valid). **Not evidence of performance on the user's own ESP32-S3 boards, rooms, or unseen participants.**
+- **Confounds Found:** `ID2` represents `69%` (`640/928`) of files with `fall` recorded on `2023-11-13` (`RSSI -28.89 dBm`) vs non-fall on `2023-11-12` (`RSSI -32.2 to -32.7 dBm`); `8/10` participants recorded `fall` sequentially at session end; `~3 s` clip length omits post-fall stillness tails.
+- **10-Fold LOPO (2 validation people, 7 train, 1 held-out test, zero file leaks):**
+  - `random_forest` **(Best Pooled F1)**: 10-fold Acc `0.5691 ± 0.0800`, Macro F1 `0.3994 ± 0.1458`; Pooled OOF (`2,103` windows): Acc `0.5792` (`95% CI 0.5579–0.6001`), Balanced Acc `0.4371`, Macro F1 `0.4494`, `fall_like` recall `0.8221`, non-fall FPR `0.3866`, rejection rate `0.4394`, accepted Acc `0.7048`, mean latency `13.0286 ms`.
+  - `svm_rbf`: 10-fold Acc `0.5606 ± 0.0530`, Macro F1 `0.3575 ± 0.0801`; Pooled OOF: Acc `0.5730` (`95% CI 0.5517–0.5940`), Balanced Acc `0.3775`, Macro F1 `0.3780`, `fall_like` recall `0.9067`, non-fall FPR `0.5927`, rejection rate `0.3628`, accepted Acc `0.6597`, mean latency `8.7132 ms`.
+  - Missing classes: `lying_down` = `no data`, `unknown` = `no data (rejection sink)`.
+- **Stage 1/2 (`~3 s` file-level labels only):** `signal_only` file recall `0.6366` (FPR `0.5793`), `classifier_assisted` file recall `0.8659` (FPR `0.4841`); default Stage 2 `follow_window_count=5` resolves to `UNCERTAIN` on short ~3 s clips; **detection delay & false alarms/hr remain PENDING for `REAL` continuous recordings.**
+
+---
+
 ## 7. Required Test Matrix (Specification Sections 4, 5, 7, 8 — referenced as "section 15" in prompt)
 
 *(Note: The specification text provided to the agent is numbered Sections 1–9; every required evaluation and test category from Sections 4, 5, 7, and 8 is tracked below.)*
@@ -113,20 +125,20 @@ Runners implemented in `backend/models/cross_eval.py` and executed via `scripts/
 | Cross-environment / cross-participant runner scaffolding | **DONE** | Verified on `SIMULATED` data (`evaluation/models/cross_eval_simulated/`); real-data execution **PENDING** |
 | Recording protocol & session metadata validator script | **DONE** | `documentation/data_collection_protocol.md`, `scripts/create_recording_session.py` |
 | Live ESP32-S3 hardware capability, packet rate (100 Hz check), subcarrier count & phase stability | **PENDING** | Physical 2 × ESP32-S3-DevKitC-1 boards have not yet arrived / been connected |
-| Real fall-like vs normal activity classification metrics (Precision, Recall, F1, Confusion Matrix) | **PENDING** | No real or public fall-like CSI dataset available yet; `fall_like`, `sitting`, `lying_down`, `other_normal` are `no data` |
-| Real continuous-stream evaluation (event-level recall, false alarms/hour, detection delay) | **PENDING** | Requires real multi-activity continuous recordings; Stage 2 real false-alarm reduction cannot be measured on synthetic streams |
+| `PUBLIC DATASET` fall-like classification & 10-fold LOPO (`RS2002/WiFall`, 1 room) | **DONE** | `evaluation/models/wifall/wifall_lopo_report.md` (`random_forest` OOF Macro F1 `0.4494`; not valid as REAL hardware performance) |
+| Real-hardware fall-like vs normal activity classification metrics (Precision, Recall, F1, Confusion Matrix) | **PENDING** | Zero `REAL` recordings exist on the user's boards/rooms |
+| Real continuous-stream evaluation (event-level recall, false alarms/hour, detection delay) | **PENDING** | Requires real multi-activity continuous recordings; WiFall has ~3 s file labels only |
 | Confusing activities real-data test (fast sit, lie down, bend, object drop, second person/pet) | **PENDING** | Requires real volunteer recordings following `documentation/data_collection_protocol.md` |
-| Real participant-separated (LOPO) generalization test (>=3 volunteers) | **PENDING** | Requires >=3 consenting adult participants recorded on real ESP32-S3 hardware |
-| Real environment-separated (LOEO), furniture change & receiver-placement change tests (>=2 rooms) | **PENDING** | Requires >=2 rooms recorded on real hardware |
+| Real participant-separated (LOPO) generalization test (>=3 volunteers on REAL hardware) | **PENDING** | Requires >=3 consenting adult participants recorded on real ESP32-S3 hardware |
+| Real environment-separated (LOEO), furniture change & receiver-placement change tests (>=2 rooms) | **PENDING** | WiFall is 1 room only; requires >=2 rooms recorded on real hardware |
 | Extended DL models (`CNN`/`LSTM`/`CNN-LSTM`), phase features, multi-receiver, AoA, domain adaptation, external alerts | **PENDING** | Deferred per Phase 7 scope until real baseline fall data exists (`documentation/future_work.md`) |
-| Fresh-install verification end-to-end from README | **PENDING** | Scheduled for Phase 8 |
+| Fresh-install verification end-to-end from README | **DONE** | Verified in Phase 8 clean temp clone (`pytest` 45/45 + live `.env` API/dashboard replay) |
 
 ---
 
 ## 8. Plain-Language Limitations
 
-1. **No real fall data:** No human fall or simulated human crash-mat fall CSI recordings exist yet. All fall-like streams are synthetic or heuristic checks (`SIMULATED`).
-2. **No real hardware data:** Packet rate stability, effective subcarrier count, and phase reliability on the two ESP32-S3-DevKitC-1 boards remain **PENDING** physical arrival and serial verification.
-3. **Zenodo `7791532` results are not activity accuracy:** Recording conditions across Zenodo classes (`walking`, `standing`, `empty`) differ across files; therefore the `0.7902` Macro F1 on `svm_rbf` proves software pipeline integrity on 30-subchannel `.mat` data, not real activity recognition accuracy.
-4. **Simulated detection results are not generalisable:** Because Stage 1 and Stage 2 thresholds respond to transient amplitude spikes followed by low variance—the exact signature synthesized by the test generator—ablation numbers cannot predict false-alarm rates or sensitivity in real homes.
-5. **Not a medical or life-safety device:** Detections mean `"Suspected fall: human check required"`. Wi-Fi CSI cannot measure injury, consciousness, posture risk, or medical emergencies, and relies on single-machine local prototype infrastructure without TLS unless externally terminated.
+1. **No real hardware or real volunteer fall data:** All `REAL` hardware checks and `REAL` volunteer fall metrics remain **PENDING**; WiFall (`PUBLIC DATASET`) reflects one third-party meeting room (`~3 s` confounded clips) and does not predict performance on the user's boards or rooms.
+2. **Zenodo `7791532` results are not activity accuracy:** Recording conditions across Zenodo classes (`walking`, `standing`, `empty`) differ across files; therefore `0.7902` Macro F1 verifies pipeline flow only.
+3. **Simulated detection results are not generalisable:** Simulated ablation reflects the generator's own transient spike assumptions.
+4. **Not a medical or life-safety device:** Detections mean `"Suspected fall: human check required"` and cannot determine injury or medical state.

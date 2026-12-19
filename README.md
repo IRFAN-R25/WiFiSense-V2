@@ -2,7 +2,7 @@
 
 > **RESEARCH PROTOTYPE DISCLAIMER:** **Wi-FiSense is a local, privacy-preserving research prototype — NOT a medical or emergency device.** Every detection indicates *"Suspected fall: human check required"* and never infers injury, consciousness, or medical conditions. It must never be anyone's sole protection.
 >
-> **CURRENT DATA & FALL-DETECTION STATUS:** **Real fall-detection accuracy is PENDING.** No real or public fall CSI dataset or live ESP32-S3 hardware recordings exist yet. Public dataset evaluations (`Zenodo 7791532`) test pipeline execution only (**"pipeline verification, not activity accuracy"**), and fall-verification ablations use **`SIMULATED`** streams.
+> **CURRENT DATA & FALL-DETECTION STATUS:** **REAL ESP32-S3 hardware and real volunteer fall-detection accuracy remain PENDING.** Offline pipeline verification has been run on `PUBLIC DATASET` benchmarks (`Zenodo 7791532` and `RS2002/WiFall`, single meeting room / 10 people) and `SIMULATED` streams; public dataset scores are **NOT** evidence of performance on your own boards, rooms, or people.
 
 Wi-FiSense detects sharp indoor motion anomalies and classifies coarse activity segments from Wi-Fi Channel State Information (CSI) amplitudes on a local CPU laptop—without cameras, microphones, or wearables.
 
@@ -75,7 +75,8 @@ Every recording and report must carry one explicit provenance tag: **`REAL`**, *
 - **Included public verification fixtures (already documented in `datasets/raw/README.md`, download locally if cloning fresh):**
   - **Zenodo `7791532` (`CC BY 4.0`, 30-subchannel `.mat`):** `walking.zip`, `standing.zip`, `empty.zip` (`https://doi.org/10.5281/zenodo.7791532`). Used strictly for pipeline verification (`standing`/`walking`/`empty` come from separate recording sessions).
   - **Hugging Face `ilyakolosov/WIFI-CSI-Dataset` (`mit` metadata, 64-subcarrier ESP32 `CSI_DATA`):** `label_00..03` trials (`https://huggingface.co/datasets/ilyakolosov/WIFI-CSI-Dataset`). Used strictly for wire-format and irregular timing verification.
-- **Simulated replay on a fresh clone:** `datasets/recordings/` is git-ignored; generate a sample local file anytime with `python run.py simulate` (or run the built-in simulated stream generator directly from the dashboard **Live** page or `python scripts\run_replay_demo.py`).
+  - **Hugging Face `RS2002/WiFall` (52-subcarrier ESP32-S3 `CSI_DATA` CSV, 1 meeting room, 10 people `ID0`–`ID9`):** `https://huggingface.co/datasets/RS2002/WiFall` (paper: Zhao et al., `arXiv:2412.04783`). **Licence not stated on dataset card; use for non-commercial academic evaluation with citation; contact authors if redistribution is needed.** Never commit or redistribute.
+  - **Simulated replay on a fresh clone:** `datasets/recordings/` is git-ignored; generate a sample local file anytime with `python run.py simulate` (or run the built-in simulated stream generator directly from the dashboard **Live** page or `python scripts\run_replay_demo.py`).
 - **Manual Fall Dataset Downloads (Optional):** Public CSI fall datasets (`FallDeFi`, `UT-HAR`, `CSI-Bench`) require manual browser/Kaggle downloads into `datasets/raw/` under their respective licences; **never mix 30-subchannel `.mat` files with 64-subcarrier ESP32 captures in one model**.
 - **Real Volunteer Trials:** Follow [documentation/data_collection_protocol.md](documentation/data_collection_protocol.md) and validate manifests via `scripts/create_recording_session.py`.
 
@@ -119,6 +120,11 @@ Every recording and report must carry one explicit provenance tag: **`REAL`**, *
   python scripts\train_baseline.py
   ```
   Outputs SHA-256 verified bundles (`model.joblib`, `manifest.json`, `metadata.json`) in `trained_models/` and reports in `evaluation/models/`. Pre-verified bundle metadata/reports are tracked in git, while large `.joblib` files stay untracked (`> 20 MB` previews blocked in UI). If starting from a completely fresh git clone without `.joblib` files, re-run `scripts\train_baseline.py` (or use replay in signal-only Stage 1 mode if training datasets are not downloaded).
+- **Phase 9-Lite WiFall LOPO Evaluation (`PUBLIC DATASET`, 10 people, 1 room):** Requires `RS2002/WiFall` extracted under `datasets/raw/wifall/WiFall/`:
+  ```powershell
+  python scripts\evaluate_wifall.py
+  ```
+  Writes LOPO spread, pooled OOF confusion matrices, and Stage 1/2 comparison to `evaluation/models/wifall/` (note: derived `wifall_features.csv` is git-ignored; keeps `REAL` hardware status **PENDING**).
 - **Stage 1 & Stage 2 Ablation (`SIMULATED` + optional Zenodo replay):**
   ```powershell
   python scripts\run_phase5_ablation.py

@@ -1,0 +1,399 @@
+{
+  "selected_model": "random_forest",
+  "rationale": "Selected random_forest as the Phase 4 baseline because it achieved macro F1=0.5045 and balanced accuracy=0.5149 on 75 unseen test windows (32 sessions), with accepted-sample accuracy=0.7647 at rejection rate=0.3200, mean inference latency=15.526 ms/window (p95=19.268 ms), and serialized bundle size=N/A bytes (compared to svm_rbf achieved macro F1=0.4296, mean latency=12.002 ms/window, size=N/A bytes). Scope note: PUBLIC DATASET (WiFall: RS2002/WiFall, ESP32-S3 52 subcarriers, single meeting room, 10 people ID0-ID9). NOT evidence of performance on user's own ESP32-S3 boards, rooms, or unseen environments. REAL hardware & continuous fall-detection results remain PENDING..",
+  "models": {
+    "random_forest": {
+      "model_name": "random_forest",
+      "version": "v0.2.0-wifall-public-lopo",
+      "source_types": [
+        "PUBLIC DATASET"
+      ],
+      "fall_detection_status": "PENDING: No labelled fall data available. This report contains zero fall-detection accuracy, recall, or false alarm rate.",
+      "result_scope_note": "PUBLIC DATASET (WiFall: RS2002/WiFall, ESP32-S3 52 subcarriers, single meeting room, 10 people ID0-ID9). NOT evidence of performance on user's own ESP32-S3 boards, rooms, or unseen environments. REAL hardware & continuous fall-detection results remain PENDING.",
+      "n_train_windows": 526,
+      "n_train_sessions": 223,
+      "n_val_windows": 1502,
+      "n_val_sessions": 672,
+      "n_test_windows": 75,
+      "n_test_sessions": 32,
+      "trained_classes": [
+        "fall_like",
+        "other_normal",
+        "sitting",
+        "standing",
+        "walking"
+      ],
+      "best_params": {
+        "n_estimators": 100,
+        "max_depth": 8,
+        "min_samples_leaf": 1
+      },
+      "cv_score_train_sessions": 0.4283,
+      "confidence_threshold": 0.5,
+      "accuracy_raw_top_class": 0.6667,
+      "balanced_accuracy_raw_top_class": 0.5149,
+      "macro_f1_raw_top_class": 0.5045,
+      "accuracy_wilson_95_ci": [
+        0.5542,
+        0.7629
+      ],
+      "rejection_rate": 0.32,
+      "accepted_count": 51,
+      "rejected_count": 24,
+      "accepted_accuracy": 0.7647,
+      "per_class_metrics": {
+        "walking": {
+          "status": "evaluated",
+          "support": 9,
+          "precision": 0.7143,
+          "recall": 0.5556,
+          "f1": 0.625
+        },
+        "sitting": {
+          "status": "evaluated",
+          "support": 9,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "standing": {
+          "status": "evaluated",
+          "support": 10,
+          "precision": 0.5833,
+          "recall": 0.7,
+          "f1": 0.6364
+        },
+        "lying_down": {
+          "status": "no data",
+          "support": "no data",
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        },
+        "other_normal": {
+          "status": "evaluated",
+          "support": 10,
+          "precision": 0.5714,
+          "recall": 0.4,
+          "f1": 0.4706
+        },
+        "fall_like": {
+          "status": "evaluated",
+          "support": 37,
+          "precision": 0.6939,
+          "recall": 0.9189,
+          "f1": 0.7907
+        },
+        "unknown": {
+          "status": "rejection_sink",
+          "support": 24,
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        }
+      },
+      "confusion_matrix_labels": [
+        "fall_like",
+        "other_normal",
+        "sitting",
+        "standing",
+        "walking",
+        "unknown"
+      ],
+      "confusion_matrix": [
+        [
+          33,
+          0,
+          0,
+          0,
+          0,
+          4
+        ],
+        [
+          4,
+          1,
+          0,
+          0,
+          0,
+          5
+        ],
+        [
+          6,
+          0,
+          0,
+          0,
+          0,
+          3
+        ],
+        [
+          1,
+          0,
+          0,
+          2,
+          0,
+          7
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          3,
+          5
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "latency_mean_ms": 15.5259,
+      "latency_p95_ms": 19.2684,
+      "throughput_windows_per_sec": 2414.75,
+      "model_size_bytes": null,
+      "repeated_split_spread": null,
+      "rejection_tradeoff_curve": [
+        {
+          "threshold": 0.4,
+          "total_samples": 1502,
+          "accepted_samples": 1181,
+          "rejected_samples": 321,
+          "rejection_rate": 0.2137,
+          "accepted_accuracy": 0.6452
+        },
+        {
+          "threshold": 0.5,
+          "total_samples": 1502,
+          "accepted_samples": 882,
+          "rejected_samples": 620,
+          "rejection_rate": 0.4128,
+          "accepted_accuracy": 0.7109
+        },
+        {
+          "threshold": 0.6,
+          "total_samples": 1502,
+          "accepted_samples": 653,
+          "rejected_samples": 849,
+          "rejection_rate": 0.5652,
+          "accepted_accuracy": 0.7703
+        },
+        {
+          "threshold": 0.7,
+          "total_samples": 1502,
+          "accepted_samples": 457,
+          "rejected_samples": 1045,
+          "rejection_rate": 0.6957,
+          "accepted_accuracy": 0.7812
+        },
+        {
+          "threshold": 0.8,
+          "total_samples": 1502,
+          "accepted_samples": 265,
+          "rejected_samples": 1237,
+          "rejection_rate": 0.8236,
+          "accepted_accuracy": 0.7962
+        }
+      ]
+    },
+    "svm_rbf": {
+      "model_name": "svm_rbf",
+      "version": "v0.2.0-wifall-public-lopo",
+      "source_types": [
+        "PUBLIC DATASET"
+      ],
+      "fall_detection_status": "PENDING: No labelled fall data available. This report contains zero fall-detection accuracy, recall, or false alarm rate.",
+      "result_scope_note": "PUBLIC DATASET (WiFall: RS2002/WiFall, ESP32-S3 52 subcarriers, single meeting room, 10 people ID0-ID9). NOT evidence of performance on user's own ESP32-S3 boards, rooms, or unseen environments. REAL hardware & continuous fall-detection results remain PENDING.",
+      "n_train_windows": 526,
+      "n_train_sessions": 223,
+      "n_val_windows": 1502,
+      "n_val_sessions": 672,
+      "n_test_windows": 75,
+      "n_test_sessions": 32,
+      "trained_classes": [
+        "fall_like",
+        "other_normal",
+        "sitting",
+        "standing",
+        "walking"
+      ],
+      "best_params": {
+        "C": 1.0,
+        "gamma": "scale",
+        "kernel": "rbf",
+        "calibration": "sigmoid"
+      },
+      "cv_score_train_sessions": 0.4104,
+      "confidence_threshold": 0.6,
+      "accuracy_raw_top_class": 0.5867,
+      "balanced_accuracy_raw_top_class": 0.4409,
+      "macro_f1_raw_top_class": 0.4296,
+      "accuracy_wilson_95_ci": [
+        0.4737,
+        0.6912
+      ],
+      "rejection_rate": 0.5467,
+      "accepted_count": 34,
+      "rejected_count": 41,
+      "accepted_accuracy": 0.7647,
+      "per_class_metrics": {
+        "walking": {
+          "status": "evaluated",
+          "support": 9,
+          "precision": 0.6667,
+          "recall": 0.6667,
+          "f1": 0.6667
+        },
+        "sitting": {
+          "status": "evaluated",
+          "support": 9,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "standing": {
+          "status": "evaluated",
+          "support": 10,
+          "precision": 0.5,
+          "recall": 0.4,
+          "f1": 0.4444
+        },
+        "lying_down": {
+          "status": "no data",
+          "support": "no data",
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        },
+        "other_normal": {
+          "status": "evaluated",
+          "support": 10,
+          "precision": 0.3333,
+          "recall": 0.3,
+          "f1": 0.3158
+        },
+        "fall_like": {
+          "status": "evaluated",
+          "support": 37,
+          "precision": 0.6327,
+          "recall": 0.8378,
+          "f1": 0.7209
+        },
+        "unknown": {
+          "status": "rejection_sink",
+          "support": 41,
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        }
+      },
+      "confusion_matrix_labels": [
+        "fall_like",
+        "other_normal",
+        "sitting",
+        "standing",
+        "walking",
+        "unknown"
+      ],
+      "confusion_matrix": [
+        [
+          26,
+          0,
+          0,
+          0,
+          0,
+          11
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          9
+        ],
+        [
+          6,
+          0,
+          0,
+          0,
+          0,
+          3
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          9
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          9
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "latency_mean_ms": 12.0015,
+      "latency_p95_ms": 16.065,
+      "throughput_windows_per_sec": 2764.25,
+      "model_size_bytes": null,
+      "repeated_split_spread": null,
+      "rejection_tradeoff_curve": [
+        {
+          "threshold": 0.4,
+          "total_samples": 1502,
+          "accepted_samples": 1438,
+          "rejected_samples": 64,
+          "rejection_rate": 0.0426,
+          "accepted_accuracy": 0.6168
+        },
+        {
+          "threshold": 0.5,
+          "total_samples": 1502,
+          "accepted_samples": 1146,
+          "rejected_samples": 356,
+          "rejection_rate": 0.237,
+          "accepted_accuracy": 0.6405
+        },
+        {
+          "threshold": 0.6,
+          "total_samples": 1502,
+          "accepted_samples": 818,
+          "rejected_samples": 684,
+          "rejection_rate": 0.4554,
+          "accepted_accuracy": 0.7176
+        },
+        {
+          "threshold": 0.7,
+          "total_samples": 1502,
+          "accepted_samples": 0,
+          "rejected_samples": 1502,
+          "rejection_rate": 1.0,
+          "accepted_accuracy": null
+        },
+        {
+          "threshold": 0.8,
+          "total_samples": 1502,
+          "accepted_samples": 0,
+          "rejected_samples": 1502,
+          "rejection_rate": 1.0,
+          "accepted_accuracy": null
+        }
+      ]
+    }
+  }
+}

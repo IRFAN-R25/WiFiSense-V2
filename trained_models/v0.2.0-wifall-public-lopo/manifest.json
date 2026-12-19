@@ -1,0 +1,16 @@
+{
+  "version": "v0.2.0-wifall-public-lopo",
+  "created_at_utc": "2026-12-19T15:07:09.433894+00:00",
+  "hash_algorithm": "sha256",
+  "files": {
+    "evaluation_report.json": "f7a26d04d77a7e7fb0b79caa6567feaf3cfcfea44ec44f8981a05249d783c6cd",
+    "evaluation_report.md": "9157553186fcf7a59fa88173bbe7c37c50baa190905624715b0c80fbd69151a1",
+    "feature_config.json": "cf9790617dc96624c10f993815875471e8cbb438178c27457f4d8c7f427abca4",
+    "model.joblib": "8ffa2ef0e33c738ca91dbe8c5c9dce9fd7f721d0fffd7fb3fc5a1e57b9c8146a",
+    "preprocessing_config.json": "ba0217f5fe6b544db3f8983de6934b65aec932f93c32e77275ca7f81c5d83b85",
+    "selected_features.json": "6704924caeb23259188264e1980d59a6cce9a1b1e1291ef1a99e9fa39223afba",
+    "split_manifest.json": "79ae26b61626402e75a647be8746d85e66b07a0daa047f76eb21ea2824f2bcea",
+    "thresholds.json": "e3a65a37864b77f717576849a6ec8c4f80fc2f88a6a7e23620f6e32d2f2fe598",
+    "training_metadata.json": "023b76483be0b5bfa69067538473ece45e77637cf70eeb1372f779517ce2a30d"
+  }
+}

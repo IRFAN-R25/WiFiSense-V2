@@ -40,14 +40,19 @@ def _parse_source_type(raw_value: Optional[str], fallback: Optional[DataSourceTy
     )
 
 
-def _parse_timestamp(raw_ts: Optional[str], fallback_idx: int, assumed_rate_hz: float) -> datetime:
+def _parse_timestamp(
+    raw_ts: Optional[str],
+    fallback_idx: int,
+    assumed_rate_hz: float,
+    default_tz: timezone = timezone.utc,
+) -> datetime:
     if raw_ts is not None and str(raw_ts).strip():
         text = str(raw_ts).strip()
         if text.endswith("Z"):
             text = text[:-1] + "+00:00"
-        dt = datetime.fromisoformat(text)
+        dt = datetime.fromisoformat(text.replace(" ", "T") if " " in text and "T" not in text else text)
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.replace(tzinfo=default_tz)
         return dt.astimezone(timezone.utc)
     base = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
     return base + timedelta(seconds=fallback_idx / assumed_rate_hz)
@@ -148,7 +153,11 @@ class FilePlaybackAdapter(CSISourceAdapter):
             first_line = self._handle.readline()
             second_line = self._handle.readline()
             self._handle.seek(0)
-            if "CSI_DATA," in first_line or "CSI_DATA," in second_line:
+            has_csv_header = suffix == ".csv" and (
+                "timestamp_utc" in first_line
+                or ("timestamp" in first_line and "data" in first_line)
+            )
+            if not has_csv_header and ("CSI_DATA," in first_line or "CSI_DATA," in second_line):
                 self._mode = "esp_csi_raw"
             elif suffix == ".csv":
                 self._mode = "csv_dict"
@@ -188,12 +197,29 @@ class FilePlaybackAdapter(CSISourceAdapter):
         src_type = _parse_source_type(row.get("source_type"), self._override_source_type)
         src_name = (row.get("source_name") or self.source_name).strip()
         dev_id = (row.get("device_id") or self.device_id).strip()
-        ts = _parse_timestamp(row.get("timestamp_utc"), idx, self.assumed_rate_hz)
+        if row.get("timestamp_utc"):
+            ts = _parse_timestamp(row.get("timestamp_utc"), idx, self.assumed_rate_hz)
+        elif row.get("timestamp"):
+            # WiFall ESP32 CSV files record timestamp in UTC+8 per dataset card.
+            ts = _parse_timestamp(
+                row.get("timestamp"),
+                idx,
+                self.assumed_rate_hz,
+                default_tz=timezone(timedelta(hours=8)),
+            )
+        else:
+            ts = _parse_timestamp(None, idx, self.assumed_rate_hz)
 
         if "amplitudes_json" in row and row["amplitudes_json"]:
             amps = [float(x) for x in json.loads(row["amplitudes_json"])]
         elif "csi_subcarriers" in row and row["csi_subcarriers"]:
             amps = [float(x) for x in json.loads(row["csi_subcarriers"])]
+        elif row.get("data"):
+            raw_iq = json.loads(row["data"])
+            amps = [
+                float(math.hypot(raw_iq[i], raw_iq[i + 1]))
+                for i in range(0, len(raw_iq) - 1, 2)
+            ]
         else:
             sub_cols = sorted(
                 (
@@ -227,14 +253,25 @@ class FilePlaybackAdapter(CSISourceAdapter):
                 else [f.strip() for f in raw_flags.split(";") if f.strip()]
             )
 
-        seq_raw = row.get("seq_id")
+        seq_raw = row.get("seq_id") if row.get("seq_id") not in (None, "") else row.get("seq")
         seq_id = int(seq_raw) if seq_raw not in (None, "") else idx
+
+        chan_raw = (
+            row.get("channel")
+            if row.get("channel") not in (None, "")
+            else row.get("channel_primary")
+        )
+        local_raw = (
+            row.get("local_timestamp_us")
+            if row.get("local_timestamp_us") not in (None, "")
+            else row.get("local_timestamp")
+        )
 
         return CSIFrame(
             timestamp_utc=ts,
             seq_id=seq_id,
             device_id=dev_id,
-            tx_device_id=row.get("tx_device_id") or None,
+            tx_device_id=row.get("tx_device_id") or row.get("mac") or None,
             source_type=src_type,
             source_name=src_name,
             amplitudes=amps,
@@ -245,19 +282,21 @@ class FilePlaybackAdapter(CSISourceAdapter):
                 if row.get("noise_floor") not in (None, "")
                 else None
             ),
-            channel=int(row["channel"]) if row.get("channel") not in (None, "") else None,
+            channel=int(chan_raw) if chan_raw not in (None, "") else None,
             bandwidth_mhz=(
                 int(row["bandwidth_mhz"])
                 if row.get("bandwidth_mhz") not in (None, "")
                 else None
             ),
-            first_word_invalid=str(row.get("first_word_invalid", "")).lower() == "true",
+            first_word_invalid=str(row.get("first_word_invalid", "")).strip().lower()
+            in {"true", "1"},
             local_timestamp_us=(
-                int(row["local_timestamp_us"])
-                if row.get("local_timestamp_us") not in (None, "")
-                else None
+                int(local_raw) if local_raw not in (None, "") else None
             ),
-            activity_label=row.get("activity_label") or row.get("label") or None,
+            activity_label=row.get("activity_label")
+            or row.get("label")
+            or row.get("taget")
+            or None,
             quality_flags=qflags,
         )
 

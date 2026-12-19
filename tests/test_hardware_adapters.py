@@ -245,3 +245,29 @@ def test_file_playback_public_csv_and_esp_log(tmp_path: Path) -> None:
     assert hframes[0].source_type == DataSourceType.PUBLIC_DATASET
     assert hframes[0].timestamp_utc.hour == 19  # +03:00 converted to UTC
     assert (hframes[1].timestamp_utc - hframes[0].timestamp_utc).total_seconds() == pytest.approx(0.04)
+
+
+def test_file_playback_wifall_csv_schema(tmp_path: Path) -> None:
+    wf_csv = tmp_path / "wifall_sample.csv"
+    iq_vals = [3, 4, 5, 12] + [0, 1] * 50  # 104 ints -> 52 subcarriers
+    wf_csv.write_text(
+        'type,seq,timestamp,taget_seq,taget,mac,rssi,channel_primary,local_timestamp,len,first_word_invalid,data\n'
+        f'CSI_DATA,26816,2023-11-12 21:21:03.546,1,fall,d4:da:21:98:07:d9,-32,12,334538338,104,0,"{iq_vals}"\n',
+        encoding="utf-8",
+    )
+    adapter = FilePlaybackAdapter(
+        wf_csv,
+        source_type=DataSourceType.PUBLIC_DATASET,
+        source_name="wifall_test",
+    )
+    with adapter:
+        frames = list(adapter.iter_frames())
+    assert len(frames) == 1
+    assert frames[0].source_type == DataSourceType.PUBLIC_DATASET
+    assert len(frames[0].amplitudes) == 52
+    assert frames[0].amplitudes[0] == pytest.approx(5.0)
+    assert frames[0].amplitudes[1] == pytest.approx(13.0)
+    assert frames[0].activity_label == "fall"
+    assert frames[0].timestamp_utc.hour == 13  # 21:21 UTC+8 -> 13:21 UTC
+    assert frames[0].seq_id == 26816
+    assert frames[0].channel == 12

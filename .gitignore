@@ -24,3 +24,4 @@ trained_models/**/*.joblib
 trained_models/**/*.pt
 trained_models/**/*.onnx
 evaluation/preprocessing/*.html
+evaluation/models/wifall/wifall_features.csv

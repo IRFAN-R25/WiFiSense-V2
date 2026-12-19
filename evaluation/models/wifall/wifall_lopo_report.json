@@ -1,0 +1,1090 @@
+{
+  "source_type": "PUBLIC DATASET",
+  "scope_warning": "PUBLIC DATASET (WiFall: RS2002/WiFall, ESP32-S3 52 subcarriers, single meeting room, 10 people ID0-ID9). NOT evidence of performance on user's own ESP32-S3 boards, rooms, or unseen environments. REAL hardware & continuous fall-detection results remain PENDING.",
+  "leave_one_environment_out_status": "PENDING (WiFall contains 1 meeting room only)",
+  "real_hardware_status": "PENDING",
+  "class_mapping": {
+    "fall": "fall_like",
+    "sit": "sitting",
+    "stand": "standing",
+    "walk": "walking",
+    "jump": "other_normal"
+  },
+  "missing_classes": [
+    "lying_down",
+    "unknown"
+  ],
+  "preprocessing_summary": {
+    "source_type": "PUBLIC DATASET",
+    "dataset": "RS2002/WiFall",
+    "total_csv_files": 928,
+    "files_with_windows": 927,
+    "skipped_files_count": 1,
+    "skipped_files_sample": [
+      {
+        "session_id": "ID5_walk_2023-11-12_20-11-54-398_104_1",
+        "reason": "shorter_than_window",
+        "frames": 268,
+        "duration_s": 1.811
+      }
+    ],
+    "total_windows": 2107,
+    "insufficient_quality_windows": 4,
+    "windows_per_class": {
+      "fall_like": 1044,
+      "walking": 269,
+      "other_normal": 266,
+      "standing": 265,
+      "sitting": 263
+    },
+    "windows_per_person": {
+      "ID0": 75,
+      "ID1": 76,
+      "ID2": 1430,
+      "ID3": 72,
+      "ID4": 76,
+      "ID5": 75,
+      "ID6": 77,
+      "ID7": 75,
+      "ID8": 77,
+      "ID9": 74
+    },
+    "extraction_elapsed_s": 44.52,
+    "window_seconds": 2.0,
+    "stride_seconds": 0.5,
+    "normalization_mode": "session_baseline"
+  },
+  "models": {
+    "random_forest": {
+      "fold_spread": {
+        "n_folds": 10,
+        "accuracy_mean": 0.5691,
+        "accuracy_std": 0.08,
+        "balanced_accuracy_mean": 0.4462,
+        "balanced_accuracy_std": 0.1348,
+        "macro_f1_mean": 0.3994,
+        "macro_f1_std": 0.1458,
+        "fall_recall_mean": 0.7845,
+        "fall_recall_std": 0.2551,
+        "non_fall_fpr_mean": 0.3203,
+        "non_fall_fpr_std": 0.2179
+      },
+      "pooled_oof": {
+        "total_windows": 2103,
+        "accuracy": 0.5792,
+        "accuracy_wilson_95_ci": [
+          0.5579,
+          0.6001
+        ],
+        "balanced_accuracy": 0.4371,
+        "macro_f1": 0.4494,
+        "fall_like_recall": 0.8221,
+        "non_fall_fpr": 0.3866,
+        "rejection_rate": 0.4394,
+        "accepted_accuracy": 0.7048,
+        "latency_mean_ms": 13.0286,
+        "latency_p95_ms": 17.2874,
+        "per_class_metrics": {
+          "walking": {
+            "status": "evaluated",
+            "support": 269,
+            "precision": 0.7241,
+            "recall": 0.3903,
+            "f1": 0.5072
+          },
+          "sitting": {
+            "status": "evaluated",
+            "support": 263,
+            "precision": 0.1598,
+            "recall": 0.1027,
+            "f1": 0.125
+          },
+          "standing": {
+            "status": "evaluated",
+            "support": 265,
+            "precision": 0.453,
+            "recall": 0.4906,
+            "f1": 0.471
+          },
+          "lying_down": {
+            "status": "no data",
+            "support": "no data",
+            "precision": "no data",
+            "recall": "no data",
+            "f1": "no data"
+          },
+          "other_normal": {
+            "status": "evaluated",
+            "support": 266,
+            "precision": 0.428,
+            "recall": 0.3797,
+            "f1": 0.4024
+          },
+          "fall_like": {
+            "status": "evaluated",
+            "support": 1040,
+            "precision": 0.6754,
+            "recall": 0.8221,
+            "f1": 0.7415
+          },
+          "unknown": {
+            "status": "no data (rejection sink only)",
+            "support": "no data",
+            "routed_rejected_count": 924,
+            "precision": "no data",
+            "recall": "no data",
+            "f1": "no data"
+          }
+        },
+        "confusion_matrix_labels": [
+          "fall_like",
+          "other_normal",
+          "sitting",
+          "standing",
+          "walking"
+        ],
+        "confusion_matrix": [
+          [
+            855,
+            10,
+            88,
+            76,
+            11
+          ],
+          [
+            99,
+            101,
+            25,
+            36,
+            5
+          ],
+          [
+            178,
+            37,
+            27,
+            12,
+            9
+          ],
+          [
+            56,
+            51,
+            13,
+            130,
+            15
+          ],
+          [
+            78,
+            37,
+            16,
+            33,
+            105
+          ]
+        ]
+      },
+      "folds": [
+        {
+          "fold": 0,
+          "test_person": "ID0",
+          "val_persons": [
+            "ID1",
+            "ID2"
+          ],
+          "n_train_windows": 526,
+          "n_val_windows": 1502,
+          "n_test_windows": 75,
+          "n_test_sessions": 32,
+          "accuracy": 0.6667,
+          "balanced_accuracy": 0.5149,
+          "macro_f1": 0.5045,
+          "fall_like_recall": 0.9189,
+          "non_fall_fpr": 0.3947,
+          "rejection_rate": 0.32,
+          "accepted_accuracy": 0.7647,
+          "latency_mean_ms": 15.729,
+          "latency_p95_ms": 23.3444,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 1,
+          "test_person": "ID1",
+          "val_persons": [
+            "ID2",
+            "ID3"
+          ],
+          "n_train_windows": 529,
+          "n_val_windows": 1498,
+          "n_test_windows": 76,
+          "n_test_sessions": 32,
+          "accuracy": 0.6842,
+          "balanced_accuracy": 0.5139,
+          "macro_f1": 0.4723,
+          "fall_like_recall": 1.0,
+          "non_fall_fpr": 0.2051,
+          "rejection_rate": 0.3947,
+          "accepted_accuracy": 0.8261,
+          "latency_mean_ms": 13.472,
+          "latency_p95_ms": 16.9904,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 2,
+          "test_person": "ID2",
+          "val_persons": [
+            "ID3",
+            "ID4"
+          ],
+          "n_train_windows": 529,
+          "n_val_windows": 148,
+          "n_test_windows": 1426,
+          "n_test_sessions": 640,
+          "accuracy": 0.5849,
+          "balanced_accuracy": 0.43,
+          "macro_f1": 0.4458,
+          "fall_like_recall": 0.8449,
+          "non_fall_fpr": 0.424,
+          "rejection_rate": 0.4572,
+          "accepted_accuracy": 0.7196,
+          "latency_mean_ms": 12.7783,
+          "latency_p95_ms": 15.5443,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 3,
+          "test_person": "ID3",
+          "val_persons": [
+            "ID4",
+            "ID5"
+          ],
+          "n_train_windows": 1880,
+          "n_val_windows": 151,
+          "n_test_windows": 72,
+          "n_test_sessions": 32,
+          "accuracy": 0.5972,
+          "balanced_accuracy": 0.3611,
+          "macro_f1": 0.3159,
+          "fall_like_recall": 1.0,
+          "non_fall_fpr": 0.3333,
+          "rejection_rate": 0.3056,
+          "accepted_accuracy": 0.7,
+          "latency_mean_ms": 12.1682,
+          "latency_p95_ms": 14.7471,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 4,
+          "test_person": "ID4",
+          "val_persons": [
+            "ID5",
+            "ID6"
+          ],
+          "n_train_windows": 1875,
+          "n_val_windows": 152,
+          "n_test_windows": 76,
+          "n_test_sessions": 32,
+          "accuracy": 0.4737,
+          "balanced_accuracy": 0.5583,
+          "macro_f1": 0.5241,
+          "fall_like_recall": 0.3333,
+          "non_fall_fpr": 0.1892,
+          "rejection_rate": 0.3947,
+          "accepted_accuracy": 0.5,
+          "latency_mean_ms": 12.7732,
+          "latency_p95_ms": 19.1564,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 5,
+          "test_person": "ID5",
+          "val_persons": [
+            "ID6",
+            "ID7"
+          ],
+          "n_train_windows": 1876,
+          "n_val_windows": 152,
+          "n_test_windows": 75,
+          "n_test_sessions": 31,
+          "accuracy": 0.5733,
+          "balanced_accuracy": 0.6901,
+          "macro_f1": 0.6309,
+          "fall_like_recall": 0.3784,
+          "non_fall_fpr": 0.0526,
+          "rejection_rate": 0.3467,
+          "accepted_accuracy": 0.6122,
+          "latency_mean_ms": 12.1516,
+          "latency_p95_ms": 15.0929,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 6,
+          "test_person": "ID6",
+          "val_persons": [
+            "ID7",
+            "ID8"
+          ],
+          "n_train_windows": 1874,
+          "n_val_windows": 152,
+          "n_test_windows": 77,
+          "n_test_sessions": 32,
+          "accuracy": 0.5195,
+          "balanced_accuracy": 0.4689,
+          "macro_f1": 0.418,
+          "fall_like_recall": 0.5946,
+          "non_fall_fpr": 0.05,
+          "rejection_rate": 0.8182,
+          "accepted_accuracy": 0.8571,
+          "latency_mean_ms": 11.4005,
+          "latency_p95_ms": 14.0206,
+          "confidence_threshold": 0.7
+        },
+        {
+          "fold": 7,
+          "test_person": "ID7",
+          "val_persons": [
+            "ID8",
+            "ID9"
+          ],
+          "n_train_windows": 1877,
+          "n_val_windows": 151,
+          "n_test_windows": 75,
+          "n_test_sessions": 32,
+          "accuracy": 0.4267,
+          "balanced_accuracy": 0.2078,
+          "macro_f1": 0.1597,
+          "fall_like_recall": 0.8571,
+          "non_fall_fpr": 0.725,
+          "rejection_rate": 0.52,
+          "accepted_accuracy": 0.6389,
+          "latency_mean_ms": 17.5736,
+          "latency_p95_ms": 24.1977,
+          "confidence_threshold": 0.8
+        },
+        {
+          "fold": 8,
+          "test_person": "ID8",
+          "val_persons": [
+            "ID9",
+            "ID0"
+          ],
+          "n_train_windows": 1877,
+          "n_val_windows": 149,
+          "n_test_windows": 77,
+          "n_test_sessions": 32,
+          "accuracy": 0.6104,
+          "balanced_accuracy": 0.3892,
+          "macro_f1": 0.2798,
+          "fall_like_recall": 0.9459,
+          "non_fall_fpr": 0.25,
+          "rejection_rate": 0.2857,
+          "accepted_accuracy": 0.6909,
+          "latency_mean_ms": 12.6048,
+          "latency_p95_ms": 16.7703,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 9,
+          "test_person": "ID9",
+          "val_persons": [
+            "ID0",
+            "ID1"
+          ],
+          "n_train_windows": 1878,
+          "n_val_windows": 151,
+          "n_test_windows": 74,
+          "n_test_sessions": 32,
+          "accuracy": 0.5541,
+          "balanced_accuracy": 0.3278,
+          "macro_f1": 0.2428,
+          "fall_like_recall": 0.9722,
+          "non_fall_fpr": 0.5789,
+          "rejection_rate": 0.2162,
+          "accepted_accuracy": 0.6207,
+          "latency_mean_ms": 9.6351,
+          "latency_p95_ms": 13.0098,
+          "confidence_threshold": 0.5
+        }
+      ]
+    },
+    "svm_rbf": {
+      "fold_spread": {
+        "n_folds": 10,
+        "accuracy_mean": 0.5606,
+        "accuracy_std": 0.053,
+        "balanced_accuracy_mean": 0.4015,
+        "balanced_accuracy_std": 0.096,
+        "macro_f1_mean": 0.3575,
+        "macro_f1_std": 0.0801,
+        "fall_recall_mean": 0.8524,
+        "fall_recall_std": 0.174,
+        "non_fall_fpr_mean": 0.483,
+        "non_fall_fpr_std": 0.2699
+      },
+      "pooled_oof": {
+        "total_windows": 2103,
+        "accuracy": 0.573,
+        "accuracy_wilson_95_ci": [
+          0.5517,
+          0.594
+        ],
+        "balanced_accuracy": 0.3775,
+        "macro_f1": 0.378,
+        "fall_like_recall": 0.9067,
+        "non_fall_fpr": 0.5927,
+        "rejection_rate": 0.3628,
+        "accepted_accuracy": 0.6597,
+        "latency_mean_ms": 8.7132,
+        "latency_p95_ms": 12.1538,
+        "per_class_metrics": {
+          "walking": {
+            "status": "evaluated",
+            "support": 269,
+            "precision": 0.5856,
+            "recall": 0.4833,
+            "f1": 0.5295
+          },
+          "sitting": {
+            "status": "evaluated",
+            "support": 263,
+            "precision": 0.1429,
+            "recall": 0.0038,
+            "f1": 0.0074
+          },
+          "standing": {
+            "status": "evaluated",
+            "support": 265,
+            "precision": 0.5,
+            "recall": 0.2679,
+            "f1": 0.3489
+          },
+          "lying_down": {
+            "status": "no data",
+            "support": "no data",
+            "precision": "no data",
+            "recall": "no data",
+            "f1": "no data"
+          },
+          "other_normal": {
+            "status": "evaluated",
+            "support": 266,
+            "precision": 0.3774,
+            "recall": 0.2256,
+            "f1": 0.2824
+          },
+          "fall_like": {
+            "status": "evaluated",
+            "support": 1040,
+            "precision": 0.5995,
+            "recall": 0.9067,
+            "f1": 0.7218
+          },
+          "unknown": {
+            "status": "no data (rejection sink only)",
+            "support": "no data",
+            "routed_rejected_count": 763,
+            "precision": "no data",
+            "recall": "no data",
+            "f1": "no data"
+          }
+        },
+        "confusion_matrix_labels": [
+          "fall_like",
+          "other_normal",
+          "sitting",
+          "standing",
+          "walking"
+        ],
+        "confusion_matrix": [
+          [
+            943,
+            32,
+            4,
+            38,
+            23
+          ],
+          [
+            172,
+            60,
+            1,
+            13,
+            20
+          ],
+          [
+            233,
+            16,
+            1,
+            4,
+            9
+          ],
+          [
+            120,
+            33,
+            1,
+            71,
+            40
+          ],
+          [
+            105,
+            18,
+            0,
+            16,
+            130
+          ]
+        ]
+      },
+      "folds": [
+        {
+          "fold": 0,
+          "test_person": "ID0",
+          "val_persons": [
+            "ID1",
+            "ID2"
+          ],
+          "n_train_windows": 526,
+          "n_val_windows": 1502,
+          "n_test_windows": 75,
+          "n_test_sessions": 32,
+          "accuracy": 0.5867,
+          "balanced_accuracy": 0.4409,
+          "macro_f1": 0.4296,
+          "fall_like_recall": 0.8378,
+          "non_fall_fpr": 0.4737,
+          "rejection_rate": 0.5467,
+          "accepted_accuracy": 0.7647,
+          "latency_mean_ms": 10.5813,
+          "latency_p95_ms": 12.7944,
+          "confidence_threshold": 0.6
+        },
+        {
+          "fold": 1,
+          "test_person": "ID1",
+          "val_persons": [
+            "ID2",
+            "ID3"
+          ],
+          "n_train_windows": 529,
+          "n_val_windows": 1498,
+          "n_test_windows": 76,
+          "n_test_sessions": 32,
+          "accuracy": 0.6316,
+          "balanced_accuracy": 0.4468,
+          "macro_f1": 0.3834,
+          "fall_like_recall": 0.973,
+          "non_fall_fpr": 0.3077,
+          "rejection_rate": 0.4605,
+          "accepted_accuracy": 0.7317,
+          "latency_mean_ms": 8.9873,
+          "latency_p95_ms": 11.9931,
+          "confidence_threshold": 0.6
+        },
+        {
+          "fold": 2,
+          "test_person": "ID2",
+          "val_persons": [
+            "ID3",
+            "ID4"
+          ],
+          "n_train_windows": 529,
+          "n_val_windows": 148,
+          "n_test_windows": 1426,
+          "n_test_sessions": 640,
+          "accuracy": 0.5799,
+          "balanced_accuracy": 0.3651,
+          "macro_f1": 0.3723,
+          "fall_like_recall": 0.9379,
+          "non_fall_fpr": 0.6541,
+          "rejection_rate": 0.3457,
+          "accepted_accuracy": 0.6667,
+          "latency_mean_ms": 11.8865,
+          "latency_p95_ms": 16.4829,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 3,
+          "test_person": "ID3",
+          "val_persons": [
+            "ID4",
+            "ID5"
+          ],
+          "n_train_windows": 1880,
+          "n_val_windows": 151,
+          "n_test_windows": 72,
+          "n_test_sessions": 32,
+          "accuracy": 0.625,
+          "balanced_accuracy": 0.3978,
+          "macro_f1": 0.3486,
+          "fall_like_recall": 1.0,
+          "non_fall_fpr": 0.3611,
+          "rejection_rate": 0.3472,
+          "accepted_accuracy": 0.7234,
+          "latency_mean_ms": 7.8585,
+          "latency_p95_ms": 12.1959,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 4,
+          "test_person": "ID4",
+          "val_persons": [
+            "ID5",
+            "ID6"
+          ],
+          "n_train_windows": 1875,
+          "n_val_windows": 152,
+          "n_test_windows": 76,
+          "n_test_sessions": 32,
+          "accuracy": 0.5132,
+          "balanced_accuracy": 0.4702,
+          "macro_f1": 0.4234,
+          "fall_like_recall": 0.5897,
+          "non_fall_fpr": 0.3514,
+          "rejection_rate": 0.3553,
+          "accepted_accuracy": 0.6327,
+          "latency_mean_ms": 7.7518,
+          "latency_p95_ms": 10.8899,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 5,
+          "test_person": "ID5",
+          "val_persons": [
+            "ID6",
+            "ID7"
+          ],
+          "n_train_windows": 1876,
+          "n_val_windows": 152,
+          "n_test_windows": 75,
+          "n_test_sessions": 31,
+          "accuracy": 0.5067,
+          "balanced_accuracy": 0.5078,
+          "macro_f1": 0.387,
+          "fall_like_recall": 0.5946,
+          "non_fall_fpr": 0.2632,
+          "rejection_rate": 0.64,
+          "accepted_accuracy": 0.6296,
+          "latency_mean_ms": 7.1532,
+          "latency_p95_ms": 9.0894,
+          "confidence_threshold": 0.7
+        },
+        {
+          "fold": 6,
+          "test_person": "ID6",
+          "val_persons": [
+            "ID7",
+            "ID8"
+          ],
+          "n_train_windows": 1874,
+          "n_val_windows": 152,
+          "n_test_windows": 77,
+          "n_test_sessions": 32,
+          "accuracy": 0.5844,
+          "balanced_accuracy": 0.5297,
+          "macro_f1": 0.4521,
+          "fall_like_recall": 0.6486,
+          "non_fall_fpr": 0.075,
+          "rejection_rate": 0.6753,
+          "accepted_accuracy": 0.84,
+          "latency_mean_ms": 7.245,
+          "latency_p95_ms": 9.2397,
+          "confidence_threshold": 0.7
+        },
+        {
+          "fold": 7,
+          "test_person": "ID7",
+          "val_persons": [
+            "ID8",
+            "ID9"
+          ],
+          "n_train_windows": 1877,
+          "n_val_windows": 151,
+          "n_test_windows": 75,
+          "n_test_sessions": 32,
+          "accuracy": 0.4667,
+          "balanced_accuracy": 0.233,
+          "macro_f1": 0.1984,
+          "fall_like_recall": 0.9429,
+          "non_fall_fpr": 0.925,
+          "rejection_rate": 0.2,
+          "accepted_accuracy": 0.5167,
+          "latency_mean_ms": 9.8848,
+          "latency_p95_ms": 15.8454,
+          "confidence_threshold": 0.7
+        },
+        {
+          "fold": 8,
+          "test_person": "ID8",
+          "val_persons": [
+            "ID9",
+            "ID0"
+          ],
+          "n_train_windows": 1877,
+          "n_val_windows": 149,
+          "n_test_windows": 77,
+          "n_test_sessions": 32,
+          "accuracy": 0.5714,
+          "balanced_accuracy": 0.3344,
+          "macro_f1": 0.3284,
+          "fall_like_recall": 1.0,
+          "non_fall_fpr": 0.55,
+          "rejection_rate": 0.2727,
+          "accepted_accuracy": 0.6429,
+          "latency_mean_ms": 6.7574,
+          "latency_p95_ms": 8.3769,
+          "confidence_threshold": 0.5
+        },
+        {
+          "fold": 9,
+          "test_person": "ID9",
+          "val_persons": [
+            "ID0",
+            "ID1"
+          ],
+          "n_train_windows": 1878,
+          "n_val_windows": 151,
+          "n_test_windows": 74,
+          "n_test_sessions": 32,
+          "accuracy": 0.5405,
+          "balanced_accuracy": 0.2889,
+          "macro_f1": 0.2514,
+          "fall_like_recall": 1.0,
+          "non_fall_fpr": 0.8684,
+          "rejection_rate": 0.0811,
+          "accepted_accuracy": 0.5294,
+          "latency_mean_ms": 9.0266,
+          "latency_p95_ms": 14.6308,
+          "confidence_threshold": 0.5
+        }
+      ]
+    }
+  },
+  "stage1_stage2_lopo": {
+    "signal_only": {
+      "source_type": "PUBLIC DATASET",
+      "scope": "PUBLIC DATASET (WiFall, single room, 10 people) - short ~3s clips",
+      "win_fall_recall_mean": 0.4564,
+      "win_fall_recall_std": 0.2503,
+      "win_nonfall_fpr_mean": 0.3986,
+      "file_s1_fall_recall_mean": 0.6366,
+      "file_s1_fall_recall_std": 0.2557,
+      "file_s1_nonfall_fpr_mean": 0.5793,
+      "file_s2_default5_verified_total": 0,
+      "file_s2_default5_uncertain_total": 384,
+      "file_s2_short1_fall_recall_mean": 0.2581,
+      "file_s2_short1_nonfall_fpr_mean": 0.0504,
+      "detection_delay": "PENDING (REAL continuous recordings required; WiFall provides ~3s file labels only)",
+      "false_alarms_per_hour": "PENDING (REAL continuous recordings required; WiFall provides ~3s clips without inter-event gaps)",
+      "folds": [
+        {
+          "n_windows": 75,
+          "n_files": 32,
+          "win_fall_recall": 0.1081,
+          "win_nonfall_fpr": 0.3158,
+          "file_s1_fall_recall": 0.25,
+          "file_s1_nonfall_fpr": 0.4375,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 11,
+          "file_s2_short1_fall_recall": 0.125,
+          "file_s2_short1_nonfall_fpr": 0.0625,
+          "test_person": "ID0",
+          "tuned_pcr": 55.0,
+          "tuned_p2p": 1.25
+        },
+        {
+          "n_windows": 76,
+          "n_files": 32,
+          "win_fall_recall": 0.7568,
+          "win_nonfall_fpr": 0.641,
+          "file_s1_fall_recall": 0.9375,
+          "file_s1_nonfall_fpr": 0.8125,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 28,
+          "file_s2_short1_fall_recall": 0.1875,
+          "file_s2_short1_nonfall_fpr": 0.0,
+          "test_person": "ID1",
+          "tuned_pcr": 55.0,
+          "tuned_p2p": 1.25
+        },
+        {
+          "n_windows": 1430,
+          "n_files": 640,
+          "win_fall_recall": 0.2735,
+          "win_nonfall_fpr": 0.1046,
+          "file_s1_fall_recall": 0.4281,
+          "file_s1_nonfall_fpr": 0.1969,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 200,
+          "file_s2_short1_fall_recall": 0.1437,
+          "file_s2_short1_nonfall_fpr": 0.0625,
+          "test_person": "ID2",
+          "tuned_pcr": 45.0,
+          "tuned_p2p": 0.85
+        },
+        {
+          "n_windows": 72,
+          "n_files": 32,
+          "win_fall_recall": 0.3333,
+          "win_nonfall_fpr": 0.4167,
+          "file_s1_fall_recall": 0.5625,
+          "file_s1_nonfall_fpr": 0.6875,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 20,
+          "file_s2_short1_fall_recall": 0.25,
+          "file_s2_short1_nonfall_fpr": 0.0625,
+          "test_person": "ID3",
+          "tuned_pcr": 15.0,
+          "tuned_p2p": 0.85
+        },
+        {
+          "n_windows": 76,
+          "n_files": 32,
+          "win_fall_recall": 0.7436,
+          "win_nonfall_fpr": 0.7027,
+          "file_s1_fall_recall": 0.9375,
+          "file_s1_nonfall_fpr": 0.875,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 29,
+          "file_s2_short1_fall_recall": 0.3125,
+          "file_s2_short1_nonfall_fpr": 0.1875,
+          "test_person": "ID4",
+          "tuned_pcr": 15.0,
+          "tuned_p2p": 1.05
+        },
+        {
+          "n_windows": 75,
+          "n_files": 31,
+          "win_fall_recall": 0.5676,
+          "win_nonfall_fpr": 0.3158,
+          "file_s1_fall_recall": 0.75,
+          "file_s1_nonfall_fpr": 0.5333,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 20,
+          "file_s2_short1_fall_recall": 0.5,
+          "file_s2_short1_nonfall_fpr": 0.0667,
+          "test_person": "ID5",
+          "tuned_pcr": 15.0,
+          "tuned_p2p": 0.85
+        },
+        {
+          "n_windows": 77,
+          "n_files": 32,
+          "win_fall_recall": 0.4054,
+          "win_nonfall_fpr": 0.25,
+          "file_s1_fall_recall": 0.5625,
+          "file_s1_nonfall_fpr": 0.375,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 15,
+          "file_s2_short1_fall_recall": 0.5,
+          "file_s2_short1_nonfall_fpr": 0.0,
+          "test_person": "ID6",
+          "tuned_pcr": 15.0,
+          "tuned_p2p": 0.85
+        },
+        {
+          "n_windows": 75,
+          "n_files": 32,
+          "win_fall_recall": 0.8286,
+          "win_nonfall_fpr": 0.775,
+          "file_s1_fall_recall": 1.0,
+          "file_s1_nonfall_fpr": 1.0,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 32,
+          "file_s2_short1_fall_recall": 0.1875,
+          "file_s2_short1_nonfall_fpr": 0.0625,
+          "test_person": "ID7",
+          "tuned_pcr": 15.0,
+          "tuned_p2p": 1.25
+        },
+        {
+          "n_windows": 77,
+          "n_files": 32,
+          "win_fall_recall": 0.2973,
+          "win_nonfall_fpr": 0.175,
+          "file_s1_fall_recall": 0.5,
+          "file_s1_nonfall_fpr": 0.375,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 14,
+          "file_s2_short1_fall_recall": 0.125,
+          "file_s2_short1_nonfall_fpr": 0.0,
+          "test_person": "ID8",
+          "tuned_pcr": 15.0,
+          "tuned_p2p": 0.85
+        },
+        {
+          "n_windows": 74,
+          "n_files": 32,
+          "win_fall_recall": 0.25,
+          "win_nonfall_fpr": 0.2895,
+          "file_s1_fall_recall": 0.4375,
+          "file_s1_nonfall_fpr": 0.5,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 15,
+          "file_s2_short1_fall_recall": 0.25,
+          "file_s2_short1_nonfall_fpr": 0.0,
+          "test_person": "ID9",
+          "tuned_pcr": 15.0,
+          "tuned_p2p": 0.85
+        }
+      ]
+    },
+    "classifier_assisted": {
+      "source_type": "PUBLIC DATASET",
+      "scope": "PUBLIC DATASET (WiFall, single room, 10 people) - short ~3s clips",
+      "win_fall_recall_mean": 0.801,
+      "win_fall_recall_std": 0.21,
+      "win_nonfall_fpr_mean": 0.4053,
+      "file_s1_fall_recall_mean": 0.8659,
+      "file_s1_fall_recall_std": 0.1744,
+      "file_s1_nonfall_fpr_mean": 0.4841,
+      "file_s2_default5_verified_total": 0,
+      "file_s2_default5_uncertain_total": 649,
+      "file_s2_short1_fall_recall_mean": 0.3672,
+      "file_s2_short1_nonfall_fpr_mean": 0.0622,
+      "detection_delay": "PENDING (REAL continuous recordings required; WiFall provides ~3s file labels only)",
+      "false_alarms_per_hour": "PENDING (REAL continuous recordings required; WiFall provides ~3s clips without inter-event gaps)",
+      "folds": [
+        {
+          "n_windows": 75,
+          "n_files": 32,
+          "win_fall_recall": 0.8378,
+          "win_nonfall_fpr": 0.4211,
+          "file_s1_fall_recall": 0.875,
+          "file_s1_nonfall_fpr": 0.4375,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 21,
+          "file_s2_short1_fall_recall": 0.625,
+          "file_s2_short1_nonfall_fpr": 0.125,
+          "test_person": "ID0",
+          "tuned_conf": 0.55
+        },
+        {
+          "n_windows": 76,
+          "n_files": 32,
+          "win_fall_recall": 0.9189,
+          "win_nonfall_fpr": 0.3077,
+          "file_s1_fall_recall": 1.0,
+          "file_s1_nonfall_fpr": 0.375,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 22,
+          "file_s2_short1_fall_recall": 0.3125,
+          "file_s2_short1_nonfall_fpr": 0.0,
+          "test_person": "ID1",
+          "tuned_conf": 0.55
+        },
+        {
+          "n_windows": 1430,
+          "n_files": 640,
+          "win_fall_recall": 0.805,
+          "win_nonfall_fpr": 0.3919,
+          "file_s1_fall_recall": 0.9094,
+          "file_s1_nonfall_fpr": 0.5156,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 456,
+          "file_s2_short1_fall_recall": 0.2344,
+          "file_s2_short1_nonfall_fpr": 0.1844,
+          "test_person": "ID2",
+          "tuned_conf": 0.55
+        },
+        {
+          "n_windows": 72,
+          "n_files": 32,
+          "win_fall_recall": 1.0,
+          "win_nonfall_fpr": 0.3611,
+          "file_s1_fall_recall": 1.0,
+          "file_s1_nonfall_fpr": 0.5,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 24,
+          "file_s2_short1_fall_recall": 0.375,
+          "file_s2_short1_nonfall_fpr": 0.0,
+          "test_person": "ID3",
+          "tuned_conf": 0.45
+        },
+        {
+          "n_windows": 76,
+          "n_files": 32,
+          "win_fall_recall": 0.5897,
+          "win_nonfall_fpr": 0.3243,
+          "file_s1_fall_recall": 0.8125,
+          "file_s1_nonfall_fpr": 0.375,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 19,
+          "file_s2_short1_fall_recall": 0.375,
+          "file_s2_short1_nonfall_fpr": 0.125,
+          "test_person": "ID4",
+          "tuned_conf": 0.45
+        },
+        {
+          "n_windows": 75,
+          "n_files": 31,
+          "win_fall_recall": 0.4054,
+          "win_nonfall_fpr": 0.1842,
+          "file_s1_fall_recall": 0.5,
+          "file_s1_nonfall_fpr": 0.2,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 11,
+          "file_s2_short1_fall_recall": 0.3125,
+          "file_s2_short1_nonfall_fpr": 0.0,
+          "test_person": "ID5",
+          "tuned_conf": 0.55
+        },
+        {
+          "n_windows": 77,
+          "n_files": 32,
+          "win_fall_recall": 0.5676,
+          "win_nonfall_fpr": 0.025,
+          "file_s1_fall_recall": 0.625,
+          "file_s1_nonfall_fpr": 0.0625,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 11,
+          "file_s2_short1_fall_recall": 0.5,
+          "file_s2_short1_nonfall_fpr": 0.0,
+          "test_person": "ID6",
+          "tuned_conf": 0.55
+        },
+        {
+          "n_windows": 75,
+          "n_files": 32,
+          "win_fall_recall": 0.8857,
+          "win_nonfall_fpr": 0.725,
+          "file_s1_fall_recall": 0.9375,
+          "file_s1_nonfall_fpr": 0.8125,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 28,
+          "file_s2_short1_fall_recall": 0.1875,
+          "file_s2_short1_nonfall_fpr": 0.0625,
+          "test_person": "ID7",
+          "tuned_conf": 0.65
+        },
+        {
+          "n_windows": 77,
+          "n_files": 32,
+          "win_fall_recall": 1.0,
+          "win_nonfall_fpr": 0.55,
+          "file_s1_fall_recall": 1.0,
+          "file_s1_nonfall_fpr": 0.6875,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 27,
+          "file_s2_short1_fall_recall": 0.4375,
+          "file_s2_short1_nonfall_fpr": 0.0625,
+          "test_person": "ID8",
+          "tuned_conf": 0.35
+        },
+        {
+          "n_windows": 74,
+          "n_files": 32,
+          "win_fall_recall": 1.0,
+          "win_nonfall_fpr": 0.7632,
+          "file_s1_fall_recall": 1.0,
+          "file_s1_nonfall_fpr": 0.875,
+          "file_s2_default5_verified_count": 0,
+          "file_s2_default5_uncertain_files": 30,
+          "file_s2_short1_fall_recall": 0.3125,
+          "file_s2_short1_nonfall_fpr": 0.0625,
+          "test_person": "ID9",
+          "tuned_conf": 0.55
+        }
+      ]
+    }
+  },
+  "representative_bundle": {
+    "bundle_dir": "trained_models\\v0.2.0-wifall-public-lopo",
+    "selected_model": "random_forest",
+    "fold0_test_person": "ID0"
+  }
+}

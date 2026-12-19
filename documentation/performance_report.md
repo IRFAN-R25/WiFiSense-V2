@@ -68,14 +68,34 @@ Additional feature-extraction measurements (`evaluation/features/phase3_summary.
 
 ---
 
-## 5. Required Evaluations Marked PENDING
+## 5. Phase 9-Lite — `PUBLIC DATASET` (`RS2002/WiFall`, Single Room, 10 People)
+
+- **Source Type:** `PUBLIC DATASET` (`RS2002/WiFall`, `arXiv:2412.04783`), ESP32-S3, `52` subcarriers (`104` ints), Channel `12`, single meeting room, `10` people (`ID0`–`ID9`), `927` usable files (`2,107` windows at `2.0 s` / `0.5 s` stride; `2,103` quality-passing).
+- **Important Scope Warning:** Strictly **NOT evidence of performance on the user's own ESP32-S3 boards, rooms, or unseen participants**. Significant confounds exist (`ID2` = `69%` of files with Day-1 vs Day-2 `+3.7 dB` RSSI separation on `fall`; `8/10` participants recorded `fall` sequentially at the end).
+- **Splits:** 10-fold person-separated LOPO with 2 disjoint validation participants per fold (`session_baseline` normalization, zero file splitting). **LOEO across rooms remains PENDING (1 room only).**
+- **Classes:** `fall -> fall_like` (`1040`), `jump -> other_normal` (`266`), `sit -> sitting` (`263`), `stand -> standing` (`265`), `walk -> walking` (`269`). Missing: `lying_down` = `no data`, `unknown` = `no data (rejection sink)`.
+
+| Model | 10-Fold Acc (Mean ± SD) | 10-Fold Macro F1 (Mean ± SD) | Pooled OOF Acc (95% CI) | Pooled OOF Macro F1 | Pooled `fall_like` Recall | Pooled Non-Fall FPR | Rejection Rate | Mean / p95 Latency (ms) |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| `random_forest` **(Selected)** | `0.5691 ± 0.0800` | `0.3994 ± 0.1458` | `0.5792` (`0.5579–0.6001`) | `0.4494` | `0.8221` | `0.3866` | `0.4394` | `13.0286 / 17.2874` |
+| `svm_rbf` | `0.5606 ± 0.0530` | `0.3575 ± 0.0801` | `0.5730` (`0.5517–0.5940`) | `0.3780` | `0.9067` | `0.5927` | `0.3628` | `8.7132 / 12.1538` |
+
+- **Stage 1/2 on WiFall `~3 s` clips (validation-tuned per fold):**
+  - `Stage 1 (signal_only)`: window recall `0.4564 ± 0.2503` (FPR `0.3986`), file recall `0.6366 ± 0.2557` (FPR `0.5793`).
+  - `Stage 1 (classifier_assisted)`: window recall `0.8010 ± 0.2100` (FPR `0.4053`), file recall `0.8659 ± 0.1744` (FPR `0.4841`).
+  - `Stage 2`: default `follow_window_count=5` resolves to `UNCERTAIN` (`384`/`649` files) on ~3 s clips shorter than the `4.5 s` horizon; `follow_window_count=1` reduces file FPR to `0.0504` (`signal_only`) / `0.0622` (`classifier_assisted`) at `0.2581` / `0.3672` file recall. **Detection delay & false alarms/hr: PENDING for REAL continuous recordings.**
+- **Controlled Model Switching:** Verified switching to `v0.2.0-wifall-public-lopo` (`sha256_verified=True`) and rolling back to `v0.1.0-zenodo7791532-baseline` via FastAPI with `"Pipeline verification model, not validated for fall detection"` retained (no `REAL` unseen evaluation yet). Full tables: [../evaluation/models/wifall/wifall_lopo_report.md](../evaluation/models/wifall/wifall_lopo_report.md).
+
+---
+
+## 6. Required Evaluations Marked PENDING
 
 | Required Evaluation | Status | Reason / Blocking Prerequisite |
 | --- | --- | --- |
 | Live ESP32-S3 packet rate (100 Hz target), subcarrier count & phase stability | **PENDING** | 2 × ESP32-S3-DevKitC-1 boards have not yet arrived / connected to Windows COM ports. |
-| Real fall-like vs normal activity classification (Precision, Recall, F1, Confusion Matrix) | **PENDING** | Zero real or public fall CSI recordings exist; classes `fall_like`, `sitting`, `lying_down`, `other_normal` have `no data`. |
+| Real-hardware fall-like vs normal activity classification (Precision, Recall, F1, Confusion Matrix) | **PENDING** | Zero `REAL` recordings exist; WiFall is a single-room `PUBLIC DATASET` with `~3 s` clip confounds and cannot validate the user's own hardware. |
 | Confusing-activity resistance on real data (fast sit, bend, object drop, second person/pet) | **PENDING** | Requires safe supervised human demonstrations recorded per `documentation/data_collection_protocol.md`. |
-| Continuous real recording metrics (event-level recall, false alarms/hr, detection delay) | **PENDING** | Requires real multi-activity continuous streams on ESP32-S3 hardware. |
-| Real participant-separated (LOPO) generalization (`>= 3` volunteers) | **PENDING** | Requires consented trials across `>= 3` participants on real hardware. |
-| Real environment-separated (LOEO), furniture & device placement sensitivity (`>= 2` rooms) | **PENDING** | Requires trials across `>= 2` distinct physical rooms/placements on real hardware. |
+| Continuous real recording metrics (event-level recall, false alarms/hr, detection delay) | **PENDING** | Requires real multi-activity continuous streams on ESP32-S3 hardware (WiFall has ~3 s file labels only). |
+| Real participant-separated (LOPO) generalization (`>= 3` volunteers on REAL hardware) | **PENDING** | Requires consented trials across `>= 3` participants on real hardware. |
+| Real environment-separated (LOEO), furniture & device placement sensitivity (`>= 2` rooms) | **PENDING** | WiFall has 1 meeting room only; requires `REAL` trials across `>= 2` rooms. |
 | Deep-learning CSI comparison (CNN / LSTM / CNN-LSTM), phase features, external notifications | **PENDING** | Deferred until real baseline fall data exists (`documentation/future_work.md`, `documentation/phase9_real_data_plan.md`). |
