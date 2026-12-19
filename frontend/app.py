@@ -49,9 +49,10 @@ def _render_overview(client: WiFiSenseAPIClient, role: str) -> None:
     model = ov["active_model"]
     stats = ov["alert_stats"]
 
-    col1, col2, col3, col4 = st.columns(4)
+    col1, col2 = st.columns(2)
     col1.metric("System Status", ov["system_status"].upper())
     col2.metric("Receiver Status", "CONNECTED" if rx["connected"] else "PENDING")
+    col3, col4 = st.columns(2)
     col3.metric("Current Activity", ov["current_activity"])
     col4.metric("Active Stage 1 Rule", ov["stage1_rule"])
 
