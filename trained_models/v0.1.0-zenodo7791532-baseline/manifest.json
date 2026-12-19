@@ -1,0 +1,16 @@
+{
+  "version": "v0.1.0-zenodo7791532-baseline",
+  "created_at_utc": "2026-12-19T12:29:12.699702+00:00",
+  "hash_algorithm": "sha256",
+  "files": {
+    "evaluation_report.json": "aa147ef2678b4798807431e8a39c376909e31b26da885344c1c3f7cb4833e65e",
+    "evaluation_report.md": "a1444a466780e20aa272535539fe9bdb02a38004bf245377ff7caa527bc98cb8",
+    "feature_config.json": "cf9790617dc96624c10f993815875471e8cbb438178c27457f4d8c7f427abca4",
+    "model.joblib": "33165756798969c3de6f630f8bf58e1f66bdf607588b442ec66d3793cc0df8f8",
+    "preprocessing_config.json": "ba0217f5fe6b544db3f8983de6934b65aec932f93c32e77275ca7f81c5d83b85",
+    "selected_features.json": "eb71608f59593a3e6e6d54d54e2d492911def19da3f0e033cf1330221708cf95",
+    "split_manifest.json": "f3267152317ad276dbd71bf9cb4670a768bb9ae4f5f40285e24301446d671f7b",
+    "thresholds.json": "ac26d6c5ee2e52b4ff930dfb30bb358944673fca9ed525247fb79f55e6a7f5c6",
+    "training_metadata.json": "6fb7dd95168fe6e156bae4c3b934e6e06ab4df44004ed002c328e79898139ee5"
+  }
+}

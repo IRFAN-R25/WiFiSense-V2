@@ -1,0 +1,14 @@
+{
+  "version": "v0.1.0-zenodo7791532-baseline-random_forest",
+  "created_at_utc": "2026-12-19T12:29:11.419517+00:00",
+  "hash_algorithm": "sha256",
+  "files": {
+    "feature_config.json": "cf9790617dc96624c10f993815875471e8cbb438178c27457f4d8c7f427abca4",
+    "model.joblib": "451718a730114d0c689d7a37fa5eb0a70f3fe62577ebe3e1015e0a5937bb314a",
+    "preprocessing_config.json": "ba0217f5fe6b544db3f8983de6934b65aec932f93c32e77275ca7f81c5d83b85",
+    "selected_features.json": "eb71608f59593a3e6e6d54d54e2d492911def19da3f0e033cf1330221708cf95",
+    "split_manifest.json": "f3267152317ad276dbd71bf9cb4670a768bb9ae4f5f40285e24301446d671f7b",
+    "thresholds.json": "a309a26a3155888fcd761774718b3500eaa76d01cc5db4a0dbf6f0df01b00725",
+    "training_metadata.json": "e94a2d0232fa9d2e766f911243f5b26624027e6cee9251cde3ffe1a1b1ffe254"
+  }
+}

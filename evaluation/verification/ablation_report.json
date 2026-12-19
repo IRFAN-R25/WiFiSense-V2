@@ -1,0 +1,143 @@
+{
+  "pending_statement": "Software behaviour verification on SIMULATED/replayed data. Real false-alarm reduction: PENDING.",
+  "circularity_disclaimer": "Simulated fall-like streams are generated using the same physical assumptions (sharp amplitude transient followed by reduced movement) used to design the Stage 1 and Stage 2 detector. Therefore, simulated recall or false-alarm reduction is expected by construction and cannot be generalised as evidence of real-world performance.",
+  "selection_seeds": [
+    11,
+    12
+  ],
+  "reporting_seeds": [
+    101,
+    102,
+    103,
+    104,
+    105
+  ],
+  "selected_thresholds": {
+    "min_peak_change_rate": 55.0,
+    "max_post_to_pre_ratio": 0.75,
+    "max_post_event_activity": 0.25,
+    "min_post_reduction_ratio": 0.35,
+    "min_consistent_windows": 2.0
+  },
+  "simulated_results": [
+    {
+      "config_name": "Stage 1 only",
+      "source_type": "SIMULATED",
+      "total_hours": 0.25,
+      "total_events": 10,
+      "detected_events": 6,
+      "event_recall": 0.6,
+      "false_alarms": 10,
+      "false_alarms_per_hour": 40.0,
+      "mean_detection_delay_s": 1.288,
+      "suppressed_duplicates": 163,
+      "active_stage1_rule": "signal_only"
+    },
+    {
+      "config_name": "Stage 1 + Stage 2",
+      "source_type": "SIMULATED",
+      "total_hours": 0.25,
+      "total_events": 10,
+      "detected_events": 9,
+      "event_recall": 0.9,
+      "false_alarms": 5,
+      "false_alarms_per_hour": 20.0,
+      "mean_detection_delay_s": 3.722,
+      "suppressed_duplicates": 5,
+      "active_stage1_rule": "signal_only"
+    }
+  ],
+  "public_dataset_replay_results": [
+    {
+      "config_name": "Stage 1 only",
+      "source_type": "PUBLIC DATASET",
+      "total_hours": 0.1395,
+      "total_events": 0,
+      "detected_events": 0,
+      "event_recall": null,
+      "false_alarms": 14,
+      "false_alarms_per_hour": 100.36,
+      "mean_detection_delay_s": null,
+      "suppressed_duplicates": 484,
+      "active_stage1_rule": "signal_only"
+    },
+    {
+      "config_name": "Stage 1 + Stage 2",
+      "source_type": "PUBLIC DATASET",
+      "total_hours": 0.1395,
+      "total_events": 0,
+      "detected_events": 0,
+      "event_recall": null,
+      "false_alarms": 2,
+      "false_alarms_per_hour": 14.34,
+      "mean_detection_delay_s": null,
+      "suppressed_duplicates": 0,
+      "active_stage1_rule": "signal_only"
+    }
+  ],
+  "sensitivity_sweep": [
+    {
+      "min_peak_change_rate": 35.0,
+      "max_post_event_activity": 0.25,
+      "event_recall": 0.5,
+      "false_alarms_per_hour": 30.0,
+      "suppressed_duplicates": 1
+    },
+    {
+      "min_peak_change_rate": 35.0,
+      "max_post_event_activity": 0.4,
+      "event_recall": 0.5,
+      "false_alarms_per_hour": 30.0,
+      "suppressed_duplicates": 1
+    },
+    {
+      "min_peak_change_rate": 35.0,
+      "max_post_event_activity": 0.6,
+      "event_recall": 0.5,
+      "false_alarms_per_hour": 30.0,
+      "suppressed_duplicates": 1
+    },
+    {
+      "min_peak_change_rate": 55.0,
+      "max_post_event_activity": 0.25,
+      "event_recall": 0.75,
+      "false_alarms_per_hour": 20.0,
+      "suppressed_duplicates": 2
+    },
+    {
+      "min_peak_change_rate": 55.0,
+      "max_post_event_activity": 0.4,
+      "event_recall": 0.75,
+      "false_alarms_per_hour": 20.0,
+      "suppressed_duplicates": 2
+    },
+    {
+      "min_peak_change_rate": 55.0,
+      "max_post_event_activity": 0.6,
+      "event_recall": 0.75,
+      "false_alarms_per_hour": 20.0,
+      "suppressed_duplicates": 2
+    },
+    {
+      "min_peak_change_rate": 75.0,
+      "max_post_event_activity": 0.25,
+      "event_recall": 0.75,
+      "false_alarms_per_hour": 20.0,
+      "suppressed_duplicates": 0
+    },
+    {
+      "min_peak_change_rate": 75.0,
+      "max_post_event_activity": 0.4,
+      "event_recall": 0.75,
+      "false_alarms_per_hour": 20.0,
+      "suppressed_duplicates": 0
+    },
+    {
+      "min_peak_change_rate": 75.0,
+      "max_post_event_activity": 0.6,
+      "event_recall": 0.75,
+      "false_alarms_per_hour": 20.0,
+      "suppressed_duplicates": 0
+    }
+  ]
+}

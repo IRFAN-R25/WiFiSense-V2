@@ -1,0 +1,45 @@
+{
+  "confidence_threshold": 0.8,
+  "rejection_tradeoff_curve": [
+    {
+      "threshold": 0.4,
+      "total_samples": 207,
+      "accepted_samples": 199,
+      "rejected_samples": 8,
+      "rejection_rate": 0.0386,
+      "accepted_accuracy": 0.8492
+    },
+    {
+      "threshold": 0.5,
+      "total_samples": 207,
+      "accepted_samples": 199,
+      "rejected_samples": 8,
+      "rejection_rate": 0.0386,
+      "accepted_accuracy": 0.8492
+    },
+    {
+      "threshold": 0.6,
+      "total_samples": 207,
+      "accepted_samples": 199,
+      "rejected_samples": 8,
+      "rejection_rate": 0.0386,
+      "accepted_accuracy": 0.8492
+    },
+    {
+      "threshold": 0.7,
+      "total_samples": 207,
+      "accepted_samples": 199,
+      "rejected_samples": 8,
+      "rejection_rate": 0.0386,
+      "accepted_accuracy": 0.8492
+    },
+    {
+      "threshold": 0.8,
+      "total_samples": 207,
+      "accepted_samples": 187,
+      "rejected_samples": 20,
+      "rejection_rate": 0.0966,
+      "accepted_accuracy": 0.8556
+    }
+  ]
+}

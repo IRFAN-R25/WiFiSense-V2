@@ -1,0 +1,166 @@
+# Wi-FiSense Default Configuration
+project:
+  name: "Wi-FiSense"
+  mode: "offline"  # offline | live_serial
+  disclaimer: >
+    Research prototype only. Detections indicate a suspected fall requiring human check.
+    Never infer injury or medical condition. Not a medical or emergency device.
+
+hardware:
+  adapter: "esp32_serial"
+  board: "ESP32-S3-DevKitC-1"
+  firmware: "espressif/esp-csi"
+  serial_port: null        # e.g. COM4 once connected
+  baud_rate: 921600        # >= 921600 required to avoid 100 Hz UART bottleneck
+  fixed_channel_24ghz: 6   # Must remain fixed across all recordings in a study
+  expected_packet_rate_hz: null  # PENDING hardware verification (target: 100.0)
+  expected_subcarriers: null     # PENDING hardware verification (typically 52-64 in HT20)
+  use_phase: false         # Phase unreliable raw on ESP32-S3; amplitude is primary
+  aoa_supported: false     # 1T1R SISO hardware does not support AoA
+
+acquisition:
+  read_timeout_seconds: 1.0
+  disconnect_timeout_seconds: 5.0
+  max_gap_ms: 50.0         # Gap warning threshold (ms); tune once real packet rate measured
+  drop_invalid_samples: true
+  export_format: "jsonl"   # jsonl or csv
+  storage_dir: "datasets/recordings"
+
+validation:
+  require_source_label: true
+  allowed_source_labels:
+    - "REAL"
+    - "PUBLIC DATASET"
+    - "SIMULATED"
+  max_invalid_ratio: 0.20
+  max_packet_loss_ratio: 0.20
+  min_valid_frames: 10
+
+preprocessing:
+  # Invalid & missing sample handling
+  drop_non_finite: true
+  drop_negative_amplitudes: true
+  drop_first_word_invalid: false
+  short_gap_max_ms: 50.0        # Gaps <= limit are interpolated; > limit marked as invalid segments
+  interpolation_method: "linear" # "linear" | "nearest" | "none"
+
+  # Uniform time resampling / alignment
+  resample_enabled: true
+  target_rate_hz: 100.0
+
+  # Optional subcarrier selection (e.g., drop DC/null/guard subcarriers once hardware verified)
+  subcarrier_selection_enabled: false
+  drop_subcarrier_indices: []
+  keep_subcarrier_range: null    # Optional [start, end) index bounds
+
+  # Outlier removal (per subcarrier)
+  outlier_method: "hampel"       # "hampel" | "none"
+  hampel_window_size: 7          # Must be odd >= 3
+  hampel_n_sigmas: 3.0
+
+  # Noise filtering (kept light so short, sharp fall transients survive)
+  filter_method: "butterworth_lowpass" # "butterworth_lowpass" | "moving_median" | "none"
+  lowpass_cutoff_hz: 18.0
+  lowpass_order: 2
+  median_kernel_size: 3          # Must be odd >= 3 when using moving_median
+
+  # Per-subcarrier normalisation
+  normalization_mode: "session_baseline" # "session_baseline" | "train_fit" | "none"
+  baseline_seconds: 1.0
+  epsilon: 1.0e-6
+
+  # Phase sanitisation (PENDING real hardware phase verification)
+  phase_sanitization_enabled: false
+  phase_sanitization_status: "PENDING"
+
+  # Sliding window segmentation & window quality
+  window_seconds: 2.0
+  stride_seconds: 0.5
+  min_valid_sample_ratio: 0.80
+  max_outlier_fraction: 0.20
+  max_gap_fraction: 0.15
+  min_quality_score: 0.60
+
+  # Movement preservation thresholds (active segment energy/variance ratios)
+  movement_preservation_min_energy_ratio: 0.50
+  movement_preservation_min_variance_ratio: 0.35
+
+features:
+  # Frequency bands (Hz) for spectral energy integration
+  spectral_bands_hz:
+    - [0.0, 2.0]
+    - [2.0, 5.0]
+    - [5.0, 10.0]
+    - [10.0, 20.0]
+  movement_activity_threshold_std: 1.5
+  peak_prominence_sigma: 1.0
+  pca_n_components: 3
+  # Phase features stay disabled and PENDING until ESP32-S3 phase is verified
+  phase_features_enabled: false
+  phase_features_status: "PENDING"
+  # Explicit handling for insufficient_quality windows: "mark" | "skip" (never silently impute)
+  handle_insufficient_quality: "mark"
+  epsilon: 1.0e-8
+
+splitting:
+  mode: "session"   # "session" | "leave_one_participant_out" | "leave_one_environment_out" | "participant_grouped" | "environment_grouped"
+  train_ratio: 0.60
+  val_ratio: 0.20
+  test_ratio: 0.20
+  seed: 42
+  warn_on_missing_group_id: true
+  # Prevent silent mixing of incompatible CSI hardware (e.g., 30-subcarrier Intel 5300 vs 64-subcarrier ESP32)
+  allow_mixed_hardware: false
+
+feature_selection:
+  variance_threshold: 1.0e-4
+  correlation_threshold: 0.95
+  importance_method: "random_forest"  # "random_forest" | "mutual_info" | "none"
+  top_k_features: null
+  min_importance: 0.0
+  seed: 42
+
+models:
+  random_seed: 42
+  cv_folds: 3
+  rf_n_estimators: [50, 100]
+  rf_max_depth: [null, 8]
+  rf_min_samples_leaf: [1, 3]
+  svm_c_values: [0.5, 1.0, 5.0]
+  svm_gamma_values: ["scale", "auto"]
+  rejection_thresholds: [0.40, 0.50, 0.60, 0.70, 0.80]
+  min_accepted_fraction: 0.50
+  novelty_method: "isolation_forest"  # "isolation_forest" | "none"
+  novelty_contamination: 0.05
+  selection_criterion: "macro_f1"
+  artifacts_dir: "trained_models"
+  evaluation_dir: "evaluation/models"
+
+verification:
+  stage1:
+    rule_mode: "auto"                  # "auto" | "classifier_assisted" | "signal_only"
+    min_fall_like_confidence: 0.55
+    min_signal_quality: 0.60
+    min_peak_change_rate: 55.0         # Units/s on normalized envelope; tuned on selection stream only
+    max_post_to_pre_ratio: 0.75
+    min_peak_to_post_energy_ratio: 6.0
+  stage2:
+    follow_window_count: 5             # 5 * 0.5s = 2.5s horizon (steps past 2.0s window overlap)
+    min_consistent_windows: 2
+    max_post_event_activity: 0.25      # Max post-event normalized mean_abs_diff (tuned on selection stream)
+    min_post_reduction_ratio: 0.35     # Required activity drop vs candidate window
+    max_poor_quality_fraction_during_event: 0.34
+    cooldown_seconds: 15.0
+  decision:
+    low_max: 0.55
+    moderate_max: 0.80
+    min_signal_quality: 0.60
+
+alerts:
+  alert_text: "Suspected fall: human check required"
+  duplicate_suppression_seconds: 30.0
+  external_notifications_enabled: false
+
+
+
+

@@ -1,0 +1,47 @@
+{
+  "requested_mode": "session_stratified_per_class",
+  "effective_mode": "session",
+  "fallback_used": true,
+  "warnings": [
+    "Zenodo 7791532 lacks participant/room metadata; split by non-overlapping recording segments per class."
+  ],
+  "seed": 42,
+  "holdout_group": null,
+  "source_types": [
+    "PUBLIC DATASET"
+  ],
+  "hardware_profiles": [
+    "zenodo_7791532_30sub"
+  ],
+  "mixed_hardware_detected": false,
+  "train_session_ids": [
+    "zenodo7791532_empty_seg03",
+    "zenodo7791532_empty_seg01",
+    "zenodo7791532_empty_seg02",
+    "zenodo7791532_standing_seg03",
+    "zenodo7791532_standing_seg01",
+    "zenodo7791532_standing_seg02",
+    "zenodo7791532_walking_seg03",
+    "zenodo7791532_walking_seg01",
+    "zenodo7791532_walking_seg02"
+  ],
+  "val_session_ids": [
+    "zenodo7791532_empty_seg04",
+    "zenodo7791532_standing_seg04",
+    "zenodo7791532_walking_seg04"
+  ],
+  "test_session_ids": [
+    "zenodo7791532_empty_seg00",
+    "zenodo7791532_empty_seg05",
+    "zenodo7791532_standing_seg00",
+    "zenodo7791532_standing_seg05",
+    "zenodo7791532_walking_seg00",
+    "zenodo7791532_walking_seg05"
+  ],
+  "train_participants": [],
+  "val_participants": [],
+  "test_participants": [],
+  "train_environments": [],
+  "val_environments": [],
+  "test_environments": []
+}

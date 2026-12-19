@@ -1,0 +1,27 @@
+{
+  "spectral_bands_hz": [
+    [
+      0.0,
+      2.0
+    ],
+    [
+      2.0,
+      5.0
+    ],
+    [
+      5.0,
+      10.0
+    ],
+    [
+      10.0,
+      20.0
+    ]
+  ],
+  "movement_activity_threshold_std": 1.5,
+  "peak_prominence_sigma": 1.0,
+  "pca_n_components": 3,
+  "phase_features_enabled": false,
+  "phase_features_status": "PENDING",
+  "handle_insufficient_quality": "mark",
+  "epsilon": 1e-8
+}

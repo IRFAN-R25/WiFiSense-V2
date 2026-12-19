@@ -1,0 +1,26 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Environment & Secrets
+.env
+
+# Local Databases & Logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Large local datasets & artifacts (keep sample configs/schemas)
+datasets/raw/
+datasets/public/
+datasets/recordings/
+datasets/backups/
+trained_models/**/*.joblib
+trained_models/**/*.pt
+trained_models/**/*.onnx
+evaluation/preprocessing/*.html
