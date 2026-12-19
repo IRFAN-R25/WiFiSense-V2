@@ -8,7 +8,9 @@ import hmac
 import json
 import os
 import secrets
+import sys
 import time
+import warnings
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -27,12 +29,30 @@ def _b64url_decode(text: str) -> bytes:
 
 
 def resolve_secret_key() -> tuple[bytes, bool]:
-    """Load WIFISENSE_SECRET_KEY from environment or generate ephemeral runtime CSPRNG key."""
+    """Load WIFISENSE_SECRET_KEY from environment or fail outside explicit dev mode."""
     env_val = os.environ.get("WIFISENSE_SECRET_KEY", "").strip()
     if env_val and "CHANGE_ME" not in env_val and len(env_val) >= 16:
         return env_val.encode("utf-8"), False
-    # Never fall back to a hardcoded static key in source code.
-    return secrets.token_bytes(32), True
+
+    dev_mode = os.environ.get("WIFISENSE_DEV_MODE", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    if dev_mode:
+        msg = (
+            "WARNING: WIFISENSE_SECRET_KEY is missing; generating an ephemeral runtime "
+            "signing key because WIFISENSE_DEV_MODE=true. Existing tokens will invalidate on restart."
+        )
+        warnings.warn(msg, RuntimeWarning, stacklevel=2)
+        print(msg, file=sys.stderr, flush=True)
+        return secrets.token_bytes(32), True
+
+    raise RuntimeError(
+        "Refusing to start: WIFISENSE_SECRET_KEY environment variable is required "
+        "(>= 16 chars, no 'CHANGE_ME' placeholder). Set WIFISENSE_DEV_MODE=true explicitly "
+        "only for temporary local development."
+    )
 
 
 class TokenManager:

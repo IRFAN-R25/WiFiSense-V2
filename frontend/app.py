@@ -57,10 +57,15 @@ def _render_overview(client: WiFiSenseAPIClient, role: str) -> None:
         f"**Stage 1 Rule Note:** `{_esc(ov['stage1_rule'])}` — {_esc(ov['stage1_rule_note'])}"
     )
 
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2 = st.columns(2)
     c1.metric("REAL Alerts", stats["real_alerts"])
-    c2.metric("REAL False Alarms (Reviewed)", stats["real_false_alarms"])
-    c3.metric("Replay Alerts (SIMULATED/PUBLIC)", stats["replay_alerts"])
+    c2.metric("REAL False Alarms", stats["real_false_alarms"])
+    c3, c4 = st.columns(2)
+    c3.metric(
+        "Replay Alerts",
+        stats["replay_alerts"],
+        help="Alerts from SIMULATED or PUBLIC DATASET replays (excluded from REAL counts).",
+    )
     c4.metric("Unreviewed Alerts", stats["unreviewed_alerts"])
 
     st.subheader("Hardware Capability Status")
@@ -150,9 +155,10 @@ def _render_live(client: WiFiSenseAPIClient, role: str) -> None:
     decs = snap["decisions"]
     if decs:
         latest = decs[-1]
-        m1, m2, m3, m4 = st.columns(4)
+        m1, m2 = st.columns(2)
         m1.metric("Latest Activity", latest["predicted_activity"])
         m2.metric("Confidence Category", latest["confidence_category"])
+        m3, m4 = st.columns(2)
         m3.metric("Signal Quality", latest["signal_quality"])
         m4.metric("Verification Status", latest["verification_status"])
         st.caption(snap["confidence_disclaimer"])

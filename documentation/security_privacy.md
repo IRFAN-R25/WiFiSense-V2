@@ -31,6 +31,12 @@
 * **Model & upload safety:** `.pkl`/`.pickle` uploads and directory files are refused; model bundles require SHA-256 `manifest.json` verification before `joblib.load()`.
 * **Secrets management:** `WIFISENSE_SECRET_KEY`, `WIFISENSE_ADMIN_USER`, and `WIFISENSE_ADMIN_PASSWORD` live in `.env` (git-ignored; templates in `.env.example`), never in committed code or Git history.
 
+### Token Format, Expiry & Signing Secret
+
+* **Token format:** Compact URL-safe HMAC-SHA256 bearer token formatted as `<base64url(payload_json)>.<base64url(HMAC_SHA256(secret_key, payload_b64))>` (verified with constant-time `hmac.compare_digest` in `backend/api/security.py`). The JSON payload carries `sub` (username), `role` (`admin` | `reviewer` | `viewer`), `iat` (issued UTC Unix timestamp), and `exp` (expiry UTC Unix timestamp).
+* **Expiry:** Controlled by `WIFISENSE_TOKEN_TTL_MINUTES` (default `60` minutes; minimum enforced floor `60` seconds). Expired tokens are rejected with HTTP `401` on HTTP endpoints and close code `1008` on `WS /ws/live`.
+* **Signing secret source:** Read exclusively from the `WIFISENSE_SECRET_KEY` environment variable (minimum `16` characters, rejecting the `CHANGE_ME` placeholder). **There is no default secret.** Outside explicit development mode, the API refuses to start if `WIFISENSE_SECRET_KEY` is unset or invalid. Only when `WIFISENSE_DEV_MODE=true` is explicitly configured in the environment does the API start with an ephemeral `secrets.token_bytes(32)` runtime key, emitting an explicit `WARNING` to `stderr` and recording `ephemeral_secret_generated` in the audit log.
+
 ---
 
 ## 4. Retention & Data Deletion

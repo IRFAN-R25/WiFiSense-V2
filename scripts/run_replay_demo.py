@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import sys
 import tempfile
 from pathlib import Path
@@ -23,6 +24,8 @@ def run_demo(keep_db_dir: Path | None = None) -> dict[str, object]:
         work_dir = keep_db_dir or Path(tmp)
         os.environ.setdefault("WIFISENSE_ADMIN_USER", "demo_admin")
         os.environ.setdefault("WIFISENSE_ADMIN_PASSWORD", "DemoAdmin!2026")
+        if not os.environ.get("WIFISENSE_SECRET_KEY", "").strip():
+            os.environ["WIFISENSE_SECRET_KEY"] = secrets.token_hex(32)
 
         app = create_app(
             db_path=work_dir / "demo.db",

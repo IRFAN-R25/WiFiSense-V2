@@ -116,7 +116,13 @@ def main() -> int:
     if args.command == "serve-api":
         import uvicorn
 
-        uvicorn.run("backend.api.app:app", host=args.host, port=args.port, reload=False)
+        uvicorn.run(
+            "backend.api.app:create_app",
+            factory=True,
+            host=args.host,
+            port=args.port,
+            reload=False,
+        )
         return 0
 
     if args.command == "serve-dashboard":

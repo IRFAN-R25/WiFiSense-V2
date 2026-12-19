@@ -319,3 +319,26 @@ def test_cross_eval_scaffolding_and_protocol_manifest_checks(tmp_path: Path) -> 
         out_dir=tmp_path / "rec",
     )
     assert json.loads(manifest_p.read_text(encoding="utf-8"))["ready_for_training"] is True
+
+
+def test_secret_key_required_outside_dev_mode(tmp_path: Path, monkeypatch) -> None:
+    from backend.api.security import resolve_secret_key
+
+    monkeypatch.delenv("WIFISENSE_SECRET_KEY", raising=False)
+    monkeypatch.delenv("WIFISENSE_DEV_MODE", raising=False)
+    with pytest.raises(RuntimeError, match="Refusing to start"):
+        resolve_secret_key()
+
+    monkeypatch.setenv("WIFISENSE_SECRET_KEY", "CHANGE_ME_PLACEHOLDER")
+    with pytest.raises(RuntimeError, match="Refusing to start"):
+        resolve_secret_key()
+
+    monkeypatch.setenv("WIFISENSE_DEV_MODE", "true")
+    with pytest.warns(RuntimeWarning, match="WARNING: WIFISENSE_SECRET_KEY"):
+        key, is_ephemeral = resolve_secret_key()
+    assert len(key) == 32 and is_ephemeral is True
+
+    monkeypatch.delenv("WIFISENSE_DEV_MODE", raising=False)
+    monkeypatch.setenv("WIFISENSE_SECRET_KEY", "strong_env_secret_key_123456")
+    key2, is_ephemeral2 = resolve_secret_key()
+    assert is_ephemeral2 is False and key2 == b"strong_env_secret_key_123456"

@@ -1,0 +1,81 @@
+# Wi-FiSense Performance Report
+
+> **REPORTING RULE:** Every number in this file was directly measured on this codebase and workspace hardware. Unexecuted hardware or human-trial evaluations are explicitly marked **PENDING** with reasons and are never estimated.
+
+---
+
+## 1. Software Performance on Windows 11 Laptop (CPU-Only)
+
+Measured strictly as **software execution timing and memory consumption** — **NOT** fall-detection accuracy (`Windows-11-10.0.26300-SP0`, `Python 3.13.15`, `Intel64 Family 6 Model 186 Stepping 3`, `12` logical CPUs, no GPU). Workload: `30.0 s` (`3,000` frames at `100 Hz`, `30` subcarriers, `SIMULATED`) segmented into `57` sliding `3.0 s` windows (`1.0 s` stride) against active verified bundle `v0.1.0-zenodo7791532-baseline` (`svm_rbf`):
+
+| Operation | Measured Timing / Memory | Context & Scope |
+| --- | --- | --- |
+| **Batch Preprocessing** (`CSIPreprocessor.process`, 3,000 frames) | `4,629.19 ms` total (`81.214 ms` amortized / window) | Hampel outlier removal, smoothing, uniform rate alignment, normalization, sliding windowing (`SIMULATED`). |
+| **Batch Feature Extraction** (`CSIFeatureExtractor.extract_table`, 57 windows) | `4.824 ms / window` | 32 amplitude, spectral, subcarrier, PCA, and temporal features across `57` windows (`SIMULATED`). |
+| **Single-Window Feature Extraction** (unbatched 1 window) | `11.955 ms` mean (`19.150 ms` p95) | Real-time single-window dispatch overhead. |
+| **End-to-End Window → Classifier → Stage 1/2 → Decision** (excluding preprocessing) | `113.990 ms` mean (`153.706 ms` p95) | Per-window unbatched feature + `svm_rbf` inference + verification + confidence decision (`SIMULATED` + Zenodo bundle). |
+| **Amortized Full Pipeline Latency** (Preprocessing + Window → Decision) | `195.204 ms / window` | Fits within the `1,000 ms` (`1.0 s`) sliding-window stride on CPU (`< 20%` of stride budget). |
+| **Peak Python Traced Memory (`tracemalloc`)** | `26.81 MB` | Incremental Python object allocations during full `30 s` pipeline pass. |
+| **Process Working Set RAM (Windows OS `WorkingSet64`)** | `171.60 MB` baseline → `203.98 MB` after full pipeline (`+32.38 MB`) | Baseline includes Python + FastAPI/NumPy/SciPy/scikit-learn imports. |
+
+Additional feature-extraction measurements (`evaluation/features/phase3_summary.json`):
+- **Zenodo `walking` (`PUBLIC DATASET`, 57 windows):** `281.427 ms` total (`4.9373 ms / window`).
+- **HF ESP32 `CSI_DATA` (`PUBLIC DATASET`, 24 windows, 8 insufficient-quality):** `277.459 ms` total (`11.5608 ms / window`).
+
+---
+
+## 2. Model Verification Results (`PUBLIC DATASET` — Not Activity Accuracy)
+
+- **Source Type:** `PUBLIC DATASET` — Zenodo `7791532` (`walking`, `standing`, `empty`; 30 subchannels `.mat`, CC BY 4.0).
+- **Split Method:** Session-separated **before** overlapping windowing (`621` train / `207` val / `414` unseen test windows across `9` / `3` / `6` sessions). Features & scalers fitted strictly on train; rejection threshold tuned strictly on validation.
+- **Classes With No Data:** `sitting`, `lying_down`, `other_normal`, `fall_like` = **`no data`**.
+- **Limitation:** Separate recording sessions/conditions exist per class; numbers confirm **pipeline verification only, not activity recognition accuracy**.
+
+| Model | Macro F1 | Balanced Acc | Raw Acc (95% Wilson CI) | Rejection Rate | Accepted Acc | Mean / p95 Inference (ms) | Bundle Size (bytes) |
+| --- | ---: | ---: | --- | ---: | ---: | --- | ---: |
+| **`svm_rbf` (Selected)** | `0.7902` | `0.7947` | `0.7947` (`0.7532–0.8308`) | `0.2899` | `0.8333` | `6.3088` / `8.3411` | `1,358,483` |
+| `random_forest` | `0.4571` | `0.5048` | — | `0.8961` | `0.6744` | `13.2815` / `24.5823` | `2,373,147` |
+
+- **3-Seed Split Spread:** `svm_rbf` Acc `0.8003 ± 0.0387`, Macro F1 `0.7858 ± 0.0526`; `random_forest` Acc `0.6385 ± 0.1424`.
+
+---
+
+## 3. Two-Stage Verification Ablation (`SIMULATED` & `PUBLIC DATASET` Replay)
+
+- **Status:** *"Software behaviour verification on SIMULATED/replayed data. Real false-alarm reduction: PENDING."*
+- **Threshold Isolation:** Selected strictly on `selection_seeds = [11, 12]`; evaluated strictly on disjoint `reporting_seeds = [101..105]`.
+- **Active Stage 1 Rule:** `signal_only` (`classifier_assisted` path is untested on real falls).
+- **Limitation:** Synthetic falls share the same spike-then-quiescence assumption used to construct Stage 1 + Stage 2 rules.
+
+| Stream & Stage | Source Type | Hours | Events | Recall | False Alarms | False Alarms / Hr | Mean Delay (s) | Suppressed Duplicates |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Simulated — Stage 1 only | `SIMULATED` | `0.2500` | `10` | `0.600` | `10` | `40.00` | `1.288` | `163` |
+| Simulated — Stage 1 + Stage 2 | `SIMULATED` | `0.2500` | `10` | `0.900` | `5` | `20.00` | `3.722` | `5` |
+| Zenodo Walking+Standing — Stage 1 only | `PUBLIC DATASET` | `0.1395` | `0` | `N/A` | `14` | `100.36` | `N/A` | `484` |
+| Zenodo Walking+Standing — Stage 1 + Stage 2 | `PUBLIC DATASET` | `0.1395` | `0` | `N/A` | `2` | `14.34` | `N/A` | `0` |
+
+---
+
+## 4. Cross-Environment / Cross-Participant Scaffolding (`SIMULATED` Only)
+
+- **Source Type:** `SIMULATED` multi-room / multi-participant streams (`18` train / `18` val / `18` test windows across `6` / `6` / `6` sessions).
+- **Limitation:** Software evaluation-runner verification only; proves zero leakage across held-out groups and report generation format.
+
+| Mode | Holdout Group | Selected Model | Test Macro F1 | Test Balanced Acc | Rejection Rate |
+| --- | --- | --- | ---: | ---: | ---: |
+| LOEO | `room_c` | `svm_rbf` | `1.0000` | `1.0000` | `0.0556` |
+| LOPO | `P_SIM_03` | `svm_rbf` | `1.0000` | `1.0000` | `0.1111` |
+
+---
+
+## 5. Required Evaluations Marked PENDING
+
+| Required Evaluation | Status | Reason / Blocking Prerequisite |
+| --- | --- | --- |
+| Live ESP32-S3 packet rate (100 Hz target), subcarrier count & phase stability | **PENDING** | 2 × ESP32-S3-DevKitC-1 boards have not yet arrived / connected to Windows COM ports. |
+| Real fall-like vs normal activity classification (Precision, Recall, F1, Confusion Matrix) | **PENDING** | Zero real or public fall CSI recordings exist; classes `fall_like`, `sitting`, `lying_down`, `other_normal` have `no data`. |
+| Confusing-activity resistance on real data (fast sit, bend, object drop, second person/pet) | **PENDING** | Requires safe supervised human demonstrations recorded per `documentation/data_collection_protocol.md`. |
+| Continuous real recording metrics (event-level recall, false alarms/hr, detection delay) | **PENDING** | Requires real multi-activity continuous streams on ESP32-S3 hardware. |
+| Real participant-separated (LOPO) generalization (`>= 3` volunteers) | **PENDING** | Requires consented trials across `>= 3` participants on real hardware. |
+| Real environment-separated (LOEO), furniture & device placement sensitivity (`>= 2` rooms) | **PENDING** | Requires trials across `>= 2` distinct physical rooms/placements on real hardware. |
+| Deep-learning CSI comparison (CNN / LSTM / CNN-LSTM), phase features, external notifications | **PENDING** | Deferred until real baseline fall data exists (`documentation/future_work.md`, `documentation/phase9_real_data_plan.md`). |
