@@ -1,4 +1,4 @@
-"""Phase 6 tests: SQLite schema, FastAPI E2E replay->alert->review, honesty, and security."""
+"""Phase 6 & 7 core DB, FastAPI E2E replay->alert->review, and housekeeping tests."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import py_compile
 import sqlite3
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 from backend.api.app import create_app
@@ -16,6 +15,12 @@ from backend.api.service import (
     MODEL_VERIFICATION_LABEL,
 )
 from backend.database.repository import DatabaseRepository
+
+
+def _auth_headers(client: TestClient, username: str, password: str) -> dict[str, str]:
+    r = client.post("/auth/login", json={"username": username, "password": password})
+    assert r.status_code == 200
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
 def test_sqlite_12_tables_argon2_auth_and_backup(tmp_path: Path) -> None:
@@ -45,11 +50,11 @@ def test_sqlite_12_tables_argon2_auth_and_backup(tmp_path: Path) -> None:
     }
     assert expected_tables <= tables
 
-    created = repo.create_user("alice", "StrongPass!123", role="operator")
+    created = repo.create_user("alice", "StrongPass!123", role="reviewer")
     assert created["username"] == "alice"
     assert repo.verify_user("alice", "WrongPass!") is None
     verified = repo.verify_user("alice", "StrongPass!123")
-    assert verified is not None and verified["role"] == "operator"
+    assert verified is not None and verified["role"] == "reviewer"
     users = repo.list_users()
     assert "password_hash" not in users[0]
 
@@ -59,7 +64,13 @@ def test_sqlite_12_tables_argon2_auth_and_backup(tmp_path: Path) -> None:
     assert snap_path.exists()
 
 
-def test_end_to_end_replay_raises_and_reviews_alert_and_separates_real_fa(tmp_path: Path) -> None:
+def test_end_to_end_replay_raises_and_reviews_alert_and_separates_real_fa(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("WIFISENSE_ADMIN_USER", "e2e_admin")
+    monkeypatch.setenv("WIFISENSE_ADMIN_PASSWORD", "E2EAdminPass!99")
+    monkeypatch.setenv("WIFISENSE_SECRET_KEY", "test_secret_key_for_e2e_32_bytes_min")
+
     datasets_dir = tmp_path / "datasets"
     datasets_dir.mkdir(parents=True, exist_ok=True)
     app = create_app(
@@ -70,22 +81,24 @@ def test_end_to_end_replay_raises_and_reviews_alert_and_separates_real_fa(tmp_pa
         evaluation_dir="evaluation",
     )
     client = TestClient(app)
+    headers = _auth_headers(client, "e2e_admin", "E2EAdminPass!99")
 
     # 1. Empty state shows "no data" instead of placeholders & enforces model honesty label
-    ov0 = client.get("/overview").json()
+    ov0 = client.get("/overview", headers=headers).json()
     assert ov0["current_activity"] == "no data"
     assert ov0["latest_event"] is None
     assert ov0["active_model"]["honesty_label"] == MODEL_VERIFICATION_LABEL
     assert ov0["alert_stats"]["real_false_alarms"] == 0
     assert ov0["alert_stats"]["replay_alerts"] == 0
 
-    live0 = client.get("/live/latest").json()
+    live0 = client.get("/live/latest", headers=headers).json()
     assert live0["status"] == "no data"
 
-    # 2. Trigger SIMULATED replay containing scripted fall-like event (at t ~ 25s inside 45s)
+    # 2. Trigger SIMULATED replay containing scripted fall-like event
     rep = client.post(
         "/pipeline/replay",
         json={"mode": "simulated_demo", "seed": 101, "duration_seconds": 45.0},
+        headers=headers,
     )
     assert rep.status_code == 200
     rep_data = rep.json()
@@ -95,7 +108,7 @@ def test_end_to_end_replay_raises_and_reviews_alert_and_separates_real_fa(tmp_pa
     assert len(rep_data["alerts_raised"]) >= 1
 
     # 3. Verify alert appears in /alerts with replay flags and active Stage 1 rule
-    alerts_resp = client.get("/alerts").json()
+    alerts_resp = client.get("/alerts", headers=headers).json()
     assert CLASSIFIER_RULE_UNTESTED_NOTE in alerts_resp["stage1_rule_note"]
     alerts = alerts_resp["alerts"]
     assert len(alerts) >= 1
@@ -106,23 +119,30 @@ def test_end_to_end_replay_raises_and_reviews_alert_and_separates_real_fa(tmp_pa
     assert alert["review_status"] == "not_reviewed"
 
     # 4. Acknowledge and review alert as false_alarm -> REAL false_alarms MUST remain 0
-    ack = client.post(f"/alerts/{alert['alert_id']}/acknowledge", json={"actor": "tester"})
+    ack = client.post(f"/alerts/{alert['alert_id']}/acknowledge", json={}, headers=headers)
     assert ack.status_code == 200
     assert ack.json()["acknowledged"] == 1
 
     rev = client.post(
         f"/alerts/{alert['alert_id']}/review",
-        json={"review_status": "false_alarm", "reviewer": "tester", "notes": "Simulated test"},
+        json={"review_status": "false_alarm", "notes": "Simulated test"},
+        headers=headers,
     )
     assert rev.status_code == 200
     assert rev.json()["review_status"] == "false_alarm"
 
-    ov1 = client.get("/overview").json()
+    ov1 = client.get("/overview", headers=headers).json()
     assert ov1["alert_stats"]["real_false_alarms"] == 0
     assert ov1["alert_stats"]["replay_false_alarms"] == 1
 
 
-def test_analytics_banners_upload_security_and_large_file_guard(tmp_path: Path) -> None:
+def test_analytics_banners_upload_security_and_large_file_guard(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("WIFISENSE_ADMIN_USER", "sec_admin")
+    monkeypatch.setenv("WIFISENSE_ADMIN_PASSWORD", "SecAdminPass!99")
+    monkeypatch.setenv("WIFISENSE_SECRET_KEY", "test_secret_key_for_sec_32_bytes_min")
+
     datasets_dir = tmp_path / "datasets"
     (datasets_dir / "raw").mkdir(parents=True, exist_ok=True)
     app = create_app(
@@ -133,8 +153,9 @@ def test_analytics_banners_upload_security_and_large_file_guard(tmp_path: Path) 
         evaluation_dir="evaluation",
     )
     client = TestClient(app)
+    headers = _auth_headers(client, "sec_admin", "SecAdminPass!99")
 
-    ana = client.get("/analytics").json()
+    ana = client.get("/analytics", headers=headers).json()
     assert "Pipeline verification, not activity accuracy" in ana["banners"]
     assert "Real false-alarm reduction: PENDING" in ana["banners"]
     assert MODEL_VERIFICATION_LABEL in ana["banners"]
@@ -144,6 +165,7 @@ def test_analytics_banners_upload_security_and_large_file_guard(tmp_path: Path) 
         "/datasets/upload",
         files={"file": ("evil.pkl", b"pickle_payload")},
         data={"source_type": "SIMULATED"},
+        headers=headers,
     )
     assert bad_up.status_code == 400
 
@@ -152,16 +174,18 @@ def test_analytics_banners_upload_security_and_large_file_guard(tmp_path: Path) 
     with huge_file.open("wb") as fh:
         fh.seek(MAX_UI_FILE_BYTES + 1024)
         fh.write(b"\n")
-    prev = client.get("/datasets/preview", params={"file_path": str(huge_file)})
+    prev = client.get(
+        "/datasets/preview", params={"file_path": str(huge_file)}, headers=headers
+    )
     assert prev.status_code == 400
     assert "20 MB" in prev.json()["detail"]
 
     # Model switching verifies SHA-256 and logs audit event
-    mods = client.get("/models").json()
+    mods = client.get("/models", headers=headers).json()
     assert mods["honesty_label"] == MODEL_VERIFICATION_LABEL
     if mods["models"]:
         ver = mods["models"][0]["version"]
-        sw = client.post("/models/switch", json={"version": ver, "actor": "tester"})
+        sw = client.post("/models/switch", json={"version": ver}, headers=headers)
         assert sw.status_code == 200
         assert sw.json()["sha256_verified"] is True
 

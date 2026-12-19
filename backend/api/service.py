@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -62,13 +63,25 @@ class PipelineService:
         self.alert_cfg = AlertConfig.from_yaml(self.config_path)
         raw_cfg = yaml.safe_load(self.config_path.read_text(encoding="utf-8")) or {}
         self.hw_cfg: dict[str, Any] = raw_cfg.get("hardware", {})
-        self.retention_days: int = 30
+        self.retention_days: int = int(os.environ.get("WIFISENSE_RETENTION_DAYS", "30"))
 
         self.active_model: Optional[TrainedBaselineModel] = None
         self.active_model_version: str = "none"
+        self.previous_model_version: Optional[str] = None
         self.latest_live_snapshot: Optional[dict[str, Any]] = None
 
         self._bootstrap_reference_data()
+        self._bootstrap_admin_from_env()
+
+    def _bootstrap_admin_from_env(self) -> None:
+        """Create first-run admin from environment variables when users table is empty."""
+        if self.repo.user_count() > 0:
+            return
+        admin_user = os.environ.get("WIFISENSE_ADMIN_USER", "admin").strip()
+        admin_pw = os.environ.get("WIFISENSE_ADMIN_PASSWORD", "")
+        if admin_user and admin_pw:
+            self.repo.create_user(admin_user, admin_pw, role="admin", actor="env_bootstrap")
+            self.repo.add_log("admin_bootstrapped", actor="system", target=admin_user)
 
     def _bootstrap_reference_data(self) -> None:
         """Ensure default devices and available verified model bundles are registered."""
@@ -434,9 +447,9 @@ class PipelineService:
         )
 
     def list_datasets(self) -> list[dict[str, Any]]:
-        """List stored DB sessions plus raw/recording files with >20 MB guard flags."""
+        """List stored DB sessions plus raw/recording/upload files with >20 MB guard flags."""
         files: list[dict[str, Any]] = []
-        for sub, is_ignored in (("recordings", False), ("raw", True)):
+        for sub, is_ignored in (("recordings", True), ("uploads", True), ("raw", True)):
             root = self.datasets_dir / sub
             if not root.exists():
                 continue
@@ -456,6 +469,87 @@ class PipelineService:
                         }
                     )
         return files
+
+    def save_validated_upload(
+        self,
+        original_filename: str,
+        content: bytes,
+        source_type: DataSourceType,
+        actor: str = "admin",
+    ) -> dict[str, Any]:
+        """Validate extension, traversal, size, and CSI content; store under generated UUID name."""
+        if not original_filename or ".." in original_filename or "/" in original_filename or "\\" in original_filename:
+            raise ValueError("Invalid filename (path traversal characters not allowed).")
+        suffix = Path(original_filename).suffix.lower()
+        if suffix in {".pkl", ".pickle"}:
+            raise ValueError("Refusing untrusted pickle upload (.pkl/.pickle forbidden).")
+        if suffix not in {".csv", ".jsonl"}:
+            raise ValueError("Only .csv and .jsonl dataset uploads are supported.")
+        if len(content) == 0:
+            raise ValueError("Uploaded file is empty.")
+        if len(content) > MAX_UI_FILE_BYTES:
+            raise ValueError(f"Upload exceeds 20 MB limit ({len(content)} bytes).")
+
+        uploads_dir = (self.datasets_dir / "uploads").resolve()
+        uploads_dir.mkdir(parents=True, exist_ok=True)
+        generated_name = f"upload_{uuid.uuid4().hex}{suffix}"
+        dest = uploads_dir / generated_name
+        dest.write_bytes(content)
+
+        # Content validation: verify file actually parses as valid CSI frames.
+        try:
+            adapter = FilePlaybackAdapter(
+                file_path=dest,
+                source_type=source_type,
+                assumed_rate_hz=self.pre_cfg.target_rate_hz,
+                strict=True,
+            )
+            with adapter:
+                sample_frames = list(adapter.iter_frames(max_frames=10))
+            if not sample_frames or any(not f.amplitudes for f in sample_frames):
+                raise ValueError("Uploaded file contains no valid CSI frames.")
+        except Exception as exc:  # noqa: BLE001
+            dest.unlink(missing_ok=True)
+            raise ValueError(f"Uploaded content failed CSI validation: {exc}") from exc
+
+        self.repo.add_log(
+            "dataset_uploaded",
+            actor=actor,
+            target=generated_name,
+            details={
+                "source_type": source_type.value,
+                "size_bytes": len(content),
+                "sample_frames_checked": len(sample_frames),
+            },
+        )
+        return {
+            "generated_filename": generated_name,
+            "path": str(dest),
+            "source_type": source_type.value,
+            "size_bytes": len(content),
+            "frames_validated": len(sample_frames),
+        }
+
+    def purge_retention(self, retention_days: Optional[int] = None, dry_run: bool = True, actor: str = "admin") -> dict[str, Any]:
+        days = retention_days if retention_days is not None else self.retention_days
+        if days < 1:
+            raise ValueError("retention_days must be >= 1.")
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        managed = (self.datasets_dir / "recordings", self.datasets_dir / "uploads")
+        return self.repo.purge_expired_sessions(
+            cutoff_utc_iso=cutoff,
+            managed_dirs=managed,
+            dry_run=dry_run,
+            actor=actor,
+        )
+
+    def delete_participant(self, participant_id: str, actor: str = "admin") -> dict[str, Any]:
+        managed = (self.datasets_dir / "recordings", self.datasets_dir / "uploads")
+        return self.repo.delete_participant_data(
+            participant_id=participant_id,
+            managed_dirs=managed,
+            actor=actor,
+        )
 
     def preview_dataset_file(self, file_path: str | Path, max_rows: int = 200) -> dict[str, Any]:
         """Return bounded preview rows; refuse rendering files > 20 MB."""
@@ -512,18 +606,63 @@ class PipelineService:
             "alert_stats": self.repo.count_alert_stats(),
         }
 
-    def switch_model(self, version: str, actor: str = "operator") -> dict[str, Any]:
-        """Verify SHA-256 hashes before switching the active model version."""
+    def switch_model(self, version: str, actor: str = "admin") -> dict[str, Any]:
+        """Verify SHA-256 hashes before switching; roll back automatically on failure."""
         models = {m["version"]: m for m in self.repo.list_model_versions()}
         if version not in models:
             raise KeyError(f"Unknown model version: {version}")
         bundle_path = models[version]["bundle_path"]
-        loaded = load_verified_bundle(bundle_path)
-        self.repo.set_active_model(version, actor=actor)
-        self.active_model = loaded
-        self.active_model_version = version
+        prev_model = self.active_model
+        prev_version = self.active_model_version
+        try:
+            loaded = load_verified_bundle(bundle_path)
+            self.repo.set_active_model(version, actor=actor)
+            self.previous_model_version = prev_version if prev_version != "none" else None
+            self.active_model = loaded
+            self.active_model_version = version
+        except Exception as exc:
+            self.active_model = prev_model
+            self.active_model_version = prev_version
+            self.repo.add_log(
+                "model_switch_rolled_back",
+                actor=actor,
+                level="ERROR",
+                target=version,
+                details={"reason": str(exc), "restored_version": prev_version},
+            )
+            raise ValueError(f"Model switch failed verification; rolled back to {prev_version}.") from exc
+
         return {
             "active_version": version,
+            "previous_version": self.previous_model_version,
+            "model_name": loaded.model_name,
+            "honesty_label": MODEL_VERIFICATION_LABEL,
+            "sha256_verified": True,
+        }
+
+    def rollback_model(self, actor: str = "admin") -> dict[str, Any]:
+        """Roll back to the previous verified model version."""
+        target = self.previous_model_version or self.repo.get_previous_model_version()
+        if not target:
+            raise ValueError("No previous model version recorded to roll back to.")
+        models = {m["version"]: m for m in self.repo.list_model_versions()}
+        if target not in models:
+            raise KeyError(f"Previous model version not found: {target}")
+        loaded = load_verified_bundle(models[target]["bundle_path"])
+        current = self.active_model_version
+        self.repo.set_active_model(target, actor=actor)
+        self.active_model = loaded
+        self.active_model_version = target
+        self.previous_model_version = current if current != "none" else None
+        self.repo.add_log(
+            "model_rollback",
+            actor=actor,
+            target=target,
+            details={"rolled_back_from": current},
+        )
+        return {
+            "active_version": target,
+            "rolled_back_from": current,
             "model_name": loaded.model_name,
             "honesty_label": MODEL_VERIFICATION_LABEL,
             "sha256_verified": True,

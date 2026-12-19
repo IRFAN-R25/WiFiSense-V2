@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 SCHEMA_SQL = """
@@ -12,7 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    role TEXT NOT NULL CHECK(role IN ('admin', 'operator', 'viewer')),
+    role TEXT NOT NULL CHECK(role IN ('admin', 'reviewer', 'viewer')),
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at_utc TEXT NOT NULL
 );
@@ -79,6 +80,7 @@ CREATE TABLE IF NOT EXISTS model_versions (
     label_tag TEXT NOT NULL,
     bundle_path TEXT NOT NULL,
     manifest_sha256 TEXT NOT NULL,
+    previous_model_version TEXT,
     is_active INTEGER NOT NULL DEFAULT 0,
     registered_at_utc TEXT NOT NULL
 );
@@ -163,7 +165,8 @@ def init_database(db_path: str | Path) -> Path:
     """Create parent directories and initialize all 12 Wi-FiSense SQLite tables."""
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path) as conn:
-        conn.executescript(SCHEMA_SQL)
-        conn.commit()
+    with closing(sqlite3.connect(path)) as conn:
+        with conn:
+            conn.executescript(SCHEMA_SQL)
+            conn.commit()
     return path

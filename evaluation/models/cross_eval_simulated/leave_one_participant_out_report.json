@@ -1,0 +1,321 @@
+{
+  "selected_model": "svm_rbf",
+  "rationale": "Selected svm_rbf as the Phase 4 baseline because it achieved macro F1=1.0000 and balanced accuracy=1.0000 on 18 unseen test windows (6 sessions), with accepted-sample accuracy=1.0 at rejection rate=0.1111, mean inference latency=4.622 ms/window (p95=6.094 ms), and serialized bundle size=N/A bytes (compared to random_forest achieved macro F1=1.0000, mean latency=4.882 ms/window, size=N/A bytes). Scope note: Cross-group evaluation (leave_one_participant_out, holdout=P_SIM_03); source_type=SIMULATED. SIMULATED software scaffolding verification only — never report as real accuracy..",
+  "models": {
+    "random_forest": {
+      "model_name": "random_forest",
+      "version": "v0-sim-lopo",
+      "source_types": [
+        "SIMULATED"
+      ],
+      "fall_detection_status": "PENDING: No labelled fall data available. This report contains zero fall-detection accuracy, recall, or false alarm rate.",
+      "result_scope_note": "Cross-group evaluation (leave_one_participant_out, holdout=P_SIM_03); source_type=SIMULATED. SIMULATED software scaffolding verification only — never report as real accuracy.",
+      "n_train_windows": 18,
+      "n_train_sessions": 6,
+      "n_val_windows": 18,
+      "n_val_sessions": 6,
+      "n_test_windows": 18,
+      "n_test_sessions": 6,
+      "trained_classes": [
+        "sitting",
+        "walking"
+      ],
+      "best_params": {
+        "n_estimators": 20,
+        "max_depth": 5,
+        "min_samples_leaf": 1
+      },
+      "cv_score_train_sessions": 1.0,
+      "confidence_threshold": 0.4,
+      "accuracy_raw_top_class": 1.0,
+      "balanced_accuracy_raw_top_class": 1.0,
+      "macro_f1_raw_top_class": 1.0,
+      "accuracy_wilson_95_ci": [
+        0.8241,
+        1.0
+      ],
+      "rejection_rate": 0.1111,
+      "accepted_count": 16,
+      "rejected_count": 2,
+      "accepted_accuracy": 1.0,
+      "per_class_metrics": {
+        "walking": {
+          "status": "evaluated",
+          "support": 9,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "sitting": {
+          "status": "evaluated",
+          "support": 9,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "standing": {
+          "status": "no data",
+          "support": "no data",
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        },
+        "lying_down": {
+          "status": "no data",
+          "support": "no data",
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        },
+        "other_normal": {
+          "status": "no data",
+          "support": "no data",
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        },
+        "fall_like": {
+          "status": "no data",
+          "support": "no data",
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        },
+        "unknown": {
+          "status": "rejection_sink",
+          "support": 2,
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        }
+      },
+      "confusion_matrix_labels": [
+        "sitting",
+        "walking",
+        "unknown"
+      ],
+      "confusion_matrix": [
+        [
+          7,
+          0,
+          2
+        ],
+        [
+          0,
+          9,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "latency_mean_ms": 4.8821,
+      "latency_p95_ms": 6.1283,
+      "throughput_windows_per_sec": 1687.37,
+      "model_size_bytes": null,
+      "repeated_split_spread": null,
+      "rejection_tradeoff_curve": [
+        {
+          "threshold": 0.4,
+          "total_samples": 18,
+          "accepted_samples": 17,
+          "rejected_samples": 1,
+          "rejection_rate": 0.0556,
+          "accepted_accuracy": 1.0
+        },
+        {
+          "threshold": 0.5,
+          "total_samples": 18,
+          "accepted_samples": 17,
+          "rejected_samples": 1,
+          "rejection_rate": 0.0556,
+          "accepted_accuracy": 1.0
+        },
+        {
+          "threshold": 0.6,
+          "total_samples": 18,
+          "accepted_samples": 17,
+          "rejected_samples": 1,
+          "rejection_rate": 0.0556,
+          "accepted_accuracy": 1.0
+        },
+        {
+          "threshold": 0.7,
+          "total_samples": 18,
+          "accepted_samples": 17,
+          "rejected_samples": 1,
+          "rejection_rate": 0.0556,
+          "accepted_accuracy": 1.0
+        },
+        {
+          "threshold": 0.8,
+          "total_samples": 18,
+          "accepted_samples": 17,
+          "rejected_samples": 1,
+          "rejection_rate": 0.0556,
+          "accepted_accuracy": 1.0
+        }
+      ]
+    },
+    "svm_rbf": {
+      "model_name": "svm_rbf",
+      "version": "v0-sim-lopo",
+      "source_types": [
+        "SIMULATED"
+      ],
+      "fall_detection_status": "PENDING: No labelled fall data available. This report contains zero fall-detection accuracy, recall, or false alarm rate.",
+      "result_scope_note": "Cross-group evaluation (leave_one_participant_out, holdout=P_SIM_03); source_type=SIMULATED. SIMULATED software scaffolding verification only — never report as real accuracy.",
+      "n_train_windows": 18,
+      "n_train_sessions": 6,
+      "n_val_windows": 18,
+      "n_val_sessions": 6,
+      "n_test_windows": 18,
+      "n_test_sessions": 6,
+      "trained_classes": [
+        "sitting",
+        "walking"
+      ],
+      "best_params": {
+        "C": 1.0,
+        "gamma": "scale",
+        "kernel": "rbf",
+        "calibration": "sigmoid"
+      },
+      "cv_score_train_sessions": 1.0,
+      "confidence_threshold": 0.6,
+      "accuracy_raw_top_class": 1.0,
+      "balanced_accuracy_raw_top_class": 1.0,
+      "macro_f1_raw_top_class": 1.0,
+      "accuracy_wilson_95_ci": [
+        0.8241,
+        1.0
+      ],
+      "rejection_rate": 0.1111,
+      "accepted_count": 16,
+      "rejected_count": 2,
+      "accepted_accuracy": 1.0,
+      "per_class_metrics": {
+        "walking": {
+          "status": "evaluated",
+          "support": 9,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "sitting": {
+          "status": "evaluated",
+          "support": 9,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "standing": {
+          "status": "no data",
+          "support": "no data",
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        },
+        "lying_down": {
+          "status": "no data",
+          "support": "no data",
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        },
+        "other_normal": {
+          "status": "no data",
+          "support": "no data",
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        },
+        "fall_like": {
+          "status": "no data",
+          "support": "no data",
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        },
+        "unknown": {
+          "status": "rejection_sink",
+          "support": 2,
+          "precision": "no data",
+          "recall": "no data",
+          "f1": "no data"
+        }
+      },
+      "confusion_matrix_labels": [
+        "sitting",
+        "walking",
+        "unknown"
+      ],
+      "confusion_matrix": [
+        [
+          7,
+          0,
+          2
+        ],
+        [
+          0,
+          9,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "latency_mean_ms": 4.6217,
+      "latency_p95_ms": 6.094,
+      "throughput_windows_per_sec": 2282.82,
+      "model_size_bytes": null,
+      "repeated_split_spread": null,
+      "rejection_tradeoff_curve": [
+        {
+          "threshold": 0.4,
+          "total_samples": 18,
+          "accepted_samples": 17,
+          "rejected_samples": 1,
+          "rejection_rate": 0.0556,
+          "accepted_accuracy": 0.8824
+        },
+        {
+          "threshold": 0.5,
+          "total_samples": 18,
+          "accepted_samples": 17,
+          "rejected_samples": 1,
+          "rejection_rate": 0.0556,
+          "accepted_accuracy": 0.8824
+        },
+        {
+          "threshold": 0.6,
+          "total_samples": 18,
+          "accepted_samples": 15,
+          "rejected_samples": 3,
+          "rejection_rate": 0.1667,
+          "accepted_accuracy": 1.0
+        },
+        {
+          "threshold": 0.7,
+          "total_samples": 18,
+          "accepted_samples": 15,
+          "rejected_samples": 3,
+          "rejection_rate": 0.1667,
+          "accepted_accuracy": 1.0
+        },
+        {
+          "threshold": 0.8,
+          "total_samples": 18,
+          "accepted_samples": 14,
+          "rejected_samples": 4,
+          "rejection_rate": 0.2222,
+          "accepted_accuracy": 1.0
+        }
+      ]
+    }
+  }
+}

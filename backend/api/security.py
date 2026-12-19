@@ -1,0 +1,154 @@
+"""Security helpers: expiring HMAC tokens, login rate limiting with backoff, and RBAC."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import time
+from dataclasses import dataclass, field
+from typing import Optional
+
+from fastapi import Depends, HTTPException, Request, status
+
+VALID_ROLES = ("admin", "reviewer", "viewer")
+
+
+def _b64url_encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(text: str) -> bytes:
+    pad = "=" * (-len(text) % 4)
+    return base64.urlsafe_b64decode(text + pad)
+
+
+def resolve_secret_key() -> tuple[bytes, bool]:
+    """Load WIFISENSE_SECRET_KEY from environment or generate ephemeral runtime CSPRNG key."""
+    env_val = os.environ.get("WIFISENSE_SECRET_KEY", "").strip()
+    if env_val and "CHANGE_ME" not in env_val and len(env_val) >= 16:
+        return env_val.encode("utf-8"), False
+    # Never fall back to a hardcoded static key in source code.
+    return secrets.token_bytes(32), True
+
+
+class TokenManager:
+    """Issues and verifies expiring HMAC-SHA256 bearer tokens."""
+
+    def __init__(self, secret_key: bytes, ttl_minutes: int = 60) -> None:
+        self._secret = secret_key
+        self.ttl_seconds = max(60, ttl_minutes * 60)
+
+    def create_token(
+        self, username: str, role: str, ttl_seconds: Optional[int] = None
+    ) -> tuple[str, int]:
+        now = int(time.time())
+        exp = now + (ttl_seconds if ttl_seconds is not None else self.ttl_seconds)
+        payload = {"sub": username, "role": role, "iat": now, "exp": exp}
+        body = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+        sig = _b64url_encode(
+            hmac.new(self._secret, body.encode("ascii"), hashlib.sha256).digest()
+        )
+        return f"{body}.{sig}", exp
+
+    def verify_token(self, token: str) -> dict[str, object]:
+        parts = token.strip().split(".")
+        if len(parts) != 2:
+            raise ValueError("Malformed token.")
+        body, sig = parts
+        expected_sig = _b64url_encode(
+            hmac.new(self._secret, body.encode("ascii"), hashlib.sha256).digest()
+        )
+        if not hmac.compare_digest(sig, expected_sig):
+            raise ValueError("Invalid token signature.")
+        try:
+            payload = json.loads(_b64url_decode(body).decode("utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            raise ValueError("Corrupt token payload.") from exc
+        if int(payload.get("exp", 0)) <= int(time.time()):
+            raise ValueError("Token expired.")
+        if payload.get("role") not in VALID_ROLES or not payload.get("sub"):
+            raise ValueError("Invalid token claims.")
+        return payload
+
+
+@dataclass
+class _AttemptRecord:
+    failures: int = 0
+    locked_until: float = 0.0
+
+
+@dataclass
+class LoginRateLimiter:
+    """In-memory login rate limiter with exponential lockout backoff."""
+
+    max_attempts: int = 5
+    base_lockout_seconds: float = 60.0
+    max_lockout_seconds: float = 900.0
+    _records: dict[str, _AttemptRecord] = field(default_factory=dict)
+
+    def check_allowed(self, key: str) -> Optional[int]:
+        """Return remaining lockout seconds if blocked, else None."""
+        rec = self._records.get(key)
+        if rec is None:
+            return None
+        now = time.monotonic()
+        if rec.locked_until > now:
+            return max(1, int(round(rec.locked_until - now)))
+        return None
+
+    def record_failure(self, key: str) -> Optional[int]:
+        """Increment failure count; return lockout seconds if threshold exceeded."""
+        rec = self._records.setdefault(key, _AttemptRecord())
+        rec.failures += 1
+        if rec.failures >= self.max_attempts:
+            exponent = rec.failures - self.max_attempts
+            lock_s = min(
+                self.base_lockout_seconds * (2 ** exponent),
+                self.max_lockout_seconds,
+            )
+            rec.locked_until = time.monotonic() + lock_s
+            return int(round(lock_s))
+        return None
+
+    def reset(self, key: str) -> None:
+        self._records.pop(key, None)
+
+
+def get_current_user(request: Request) -> dict[str, object]:
+    """FastAPI dependency enforcing valid Bearer token authentication."""
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token = auth_header[7:].strip()
+    token_mgr: TokenManager = request.app.state.token_manager
+    try:
+        return token_mgr.verify_token(token)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
+def require_roles(*allowed_roles: str):
+    """FastAPI dependency enforcing role-based access control."""
+
+    def _checker(user: dict[str, object] = Depends(get_current_user)) -> dict[str, object]:
+        role = str(user.get("role", ""))
+        if role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions for this operation.",
+            )
+        return user
+
+    return _checker

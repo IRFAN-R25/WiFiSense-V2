@@ -1,0 +1,63 @@
+{
+  "requested_mode": "leave_one_participant_out",
+  "effective_mode": "leave_one_participant_out",
+  "fallback_used": false,
+  "warnings": [],
+  "seed": 42,
+  "holdout_group": "P_SIM_03",
+  "source_types": [
+    "SIMULATED"
+  ],
+  "hardware_profiles": [
+    "sim_16sc"
+  ],
+  "mixed_hardware_detected": false,
+  "train_session_ids": [
+    "sim_P_SIM_02_room_a_walking",
+    "sim_P_SIM_02_room_a_sitting",
+    "sim_P_SIM_02_room_b_walking",
+    "sim_P_SIM_02_room_b_sitting",
+    "sim_P_SIM_02_room_c_walking",
+    "sim_P_SIM_02_room_c_sitting"
+  ],
+  "val_session_ids": [
+    "sim_P_SIM_01_room_a_walking",
+    "sim_P_SIM_01_room_a_sitting",
+    "sim_P_SIM_01_room_b_walking",
+    "sim_P_SIM_01_room_b_sitting",
+    "sim_P_SIM_01_room_c_walking",
+    "sim_P_SIM_01_room_c_sitting"
+  ],
+  "test_session_ids": [
+    "sim_P_SIM_03_room_a_walking",
+    "sim_P_SIM_03_room_a_sitting",
+    "sim_P_SIM_03_room_b_walking",
+    "sim_P_SIM_03_room_b_sitting",
+    "sim_P_SIM_03_room_c_walking",
+    "sim_P_SIM_03_room_c_sitting"
+  ],
+  "train_participants": [
+    "P_SIM_02"
+  ],
+  "val_participants": [
+    "P_SIM_01"
+  ],
+  "test_participants": [
+    "P_SIM_03"
+  ],
+  "train_environments": [
+    "room_a",
+    "room_b",
+    "room_c"
+  ],
+  "val_environments": [
+    "room_a",
+    "room_b",
+    "room_c"
+  ],
+  "test_environments": [
+    "room_a",
+    "room_b",
+    "room_c"
+  ]
+}

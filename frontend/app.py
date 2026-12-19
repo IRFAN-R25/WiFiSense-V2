@@ -1,7 +1,8 @@
-"""Wi-FiSense Local Streamlit Dashboard (thin client over FastAPI)."""
+"""Wi-FiSense Local Streamlit Dashboard (authenticated thin client over FastAPI)."""
 
 from __future__ import annotations
 
+import html
 import os
 import sys
 from pathlib import Path
@@ -18,15 +19,25 @@ if str(REPO_ROOT) not in sys.path:
 from frontend.api_client import WiFiSenseAPIClient
 
 API_URL = os.environ.get("WIFISENSE_API_URL", "http://127.0.0.1:8000")
+FOOTER_TEXT = (
+    "Wi-FiSense Research Prototype — Local single-machine use only. Not a medical or emergency "
+    "device. Detections indicate a suspected fall requiring human check and cannot determine "
+    "injury or medical condition."
+)
 
 st.set_page_config(page_title="Wi-FiSense Research Prototype", layout="wide")
 
 
-def _api() -> WiFiSenseAPIClient:
-    return WiFiSenseAPIClient(base_url=API_URL)
+def _esc(val: Any) -> str:
+    """Escape any user-supplied text before displaying in Streamlit text/markdown."""
+    return html.escape(str(val if val is not None else ""))
 
 
-def _render_overview(client: WiFiSenseAPIClient) -> None:
+def _api(token: str | None = None) -> WiFiSenseAPIClient:
+    return WiFiSenseAPIClient(base_url=API_URL, token=token)
+
+
+def _render_overview(client: WiFiSenseAPIClient, role: str) -> None:
     st.header("Overview")
     ov = client.overview()
     st.warning(ov["disclaimer"])
@@ -42,8 +53,8 @@ def _render_overview(client: WiFiSenseAPIClient) -> None:
     col4.metric("Active Stage 1 Rule", ov["stage1_rule"])
 
     st.info(
-        f"**Model (`{model['version']}`):** {model['honesty_label']}  \n"
-        f"**Stage 1 Rule Note:** `{ov['stage1_rule']}` — {ov['stage1_rule_note']}"
+        f"**Model (`{_esc(model['version'])}`):** {_esc(model['honesty_label'])}  \n"
+        f"**Stage 1 Rule Note:** `{_esc(ov['stage1_rule'])}` — {_esc(ov['stage1_rule_note'])}"
     )
 
     c1, c2, c3, c4 = st.columns(4)
@@ -70,35 +81,45 @@ def _render_overview(client: WiFiSenseAPIClient) -> None:
         st.write("no data")
     else:
         ev = ov["latest_event"]
-        badge = f"[REPLAY: {ev['source_type']}] " if ev.get("is_replay") else ""
-        st.write(f"**{badge}{ev['alert_text']}** (`{ev['created_at_utc']}`, review: `{ev['review_status']}`)")
+        badge = f"[REPLAY: {_esc(ev['source_type'])}] " if ev.get("is_replay") else ""
+        st.write(
+            f"**{badge}{_esc(ev['alert_text'])}** (`{_esc(ev['created_at_utc'])}`, "
+            f"review: `{_esc(ev['review_status'])}`)"
+        )
 
 
-def _render_live(client: WiFiSenseAPIClient) -> None:
+def _render_live(client: WiFiSenseAPIClient, role: str) -> None:
     st.header("Live / Replay Stream")
 
-    with st.expander("Run Offline Replay Through FastAPI Pipeline", expanded=True):
-        c1, c2 = st.columns(2)
-        with c1:
-            seed = st.number_input("Simulated stream seed", value=101, step=1)
-            dur = st.number_input("Duration (seconds)", value=45.0, min_value=10.0, max_value=180.0)
-            if st.button("Run SIMULATED Fall-Like Replay"):
-                snap = client.trigger_simulated_replay(seed=int(seed), duration_seconds=float(dur))
-                st.success(
-                    f"Replay `{snap['session_id']}` completed ({len(snap['decisions'])} windows, "
-                    f"{len(snap['alerts_raised'])} alert(s) raised)."
+    if role in {"admin", "reviewer"}:
+        with st.expander("Run Offline Replay Through FastAPI Pipeline", expanded=True):
+            c1, c2 = st.columns(2)
+            with c1:
+                seed = st.number_input("Simulated stream seed", value=101, step=1)
+                dur = st.number_input(
+                    "Duration (seconds)", value=45.0, min_value=10.0, max_value=180.0
                 )
-        with c2:
-            ds = client.datasets()
-            eligible = [f["path"] for f in ds["files"] if not f["exceeds_20mb_limit"]]
-            if eligible:
-                chosen = st.selectbox("Saved file replay (<= 20 MB)", eligible)
-                src_opt = st.selectbox("Source label", ["PUBLIC DATASET", "SIMULATED", "REAL"])
-                if st.button("Replay Selected File"):
-                    snap = client.trigger_file_replay(chosen, source_type=src_opt)
-                    st.success(f"Replayed `{snap['session_id']}`.")
-            else:
-                st.write("no data (no eligible <= 20 MB replay files found)")
+                if st.button("Run SIMULATED Fall-Like Replay"):
+                    snap = client.trigger_simulated_replay(
+                        seed=int(seed), duration_seconds=float(dur)
+                    )
+                    st.success(
+                        f"Replay `{_esc(snap['session_id'])}` completed ({len(snap['decisions'])} windows, "
+                        f"{len(snap['alerts_raised'])} alert(s) raised)."
+                    )
+            with c2:
+                ds = client.datasets()
+                eligible = [f["path"] for f in ds["files"] if not f["exceeds_20mb_limit"]]
+                if eligible:
+                    chosen = st.selectbox("Saved file replay (<= 20 MB)", eligible)
+                    src_opt = st.selectbox("Source label", ["PUBLIC DATASET", "SIMULATED", "REAL"])
+                    if st.button("Replay Selected File"):
+                        snap = client.trigger_file_replay(chosen, source_type=src_opt)
+                        st.success(f"Replayed `{_esc(snap['session_id'])}`.")
+                else:
+                    st.write("no data (no eligible <= 20 MB replay files found)")
+    else:
+        st.info("Viewer role is read-only; ask a reviewer or admin to trigger a replay.")
 
     live = client.live_latest()
     snap = live.get("snapshot")
@@ -106,11 +127,11 @@ def _render_live(client: WiFiSenseAPIClient) -> None:
         st.info("no data — run a replay or connect live hardware to inspect signals.")
         return
 
-    badge = f"REPLAY ({snap['source_type']})" if snap["is_replay"] else "REAL"
-    st.subheader(f"[{badge}] Session `{snap['session_id']}`")
+    badge = f"REPLAY ({_esc(snap['source_type'])})" if snap["is_replay"] else "REAL"
+    st.subheader(f"[{badge}] Session `{_esc(snap['session_id'])}`")
     st.caption(
-        f"Model: `{snap['model_version']}` — **{snap['model_label']}** | "
-        f"Stage 1 Rule: `{snap['active_stage1_rule']}` ({snap['stage1_rule_note']})"
+        f"Model: `{_esc(snap['model_version'])}` — **{_esc(snap['model_label'])}** | "
+        f"Stage 1 Rule: `{_esc(snap['active_stage1_rule'])}` ({_esc(snap['stage1_rule_note'])})"
     )
 
     fig = go.Figure()
@@ -119,7 +140,7 @@ def _render_live(client: WiFiSenseAPIClient) -> None:
         go.Scatter(x=snap["timestamps_s"], y=snap["proc_sub0"], name="Processed Subcarrier #0")
     )
     fig.update_layout(
-        title=f"[{snap['source_type']}] Raw vs Processed CSI Amplitude",
+        title=f"[{_esc(snap['source_type'])}] Raw vs Processed CSI Amplitude",
         xaxis_title="Elapsed Time (s)",
         yaxis_title="Amplitude / Normalized",
         height=380,
@@ -138,12 +159,12 @@ def _render_live(client: WiFiSenseAPIClient) -> None:
         st.dataframe(pd.DataFrame(decs).tail(20), width="stretch")
 
 
-def _render_alerts(client: WiFiSenseAPIClient) -> None:
+def _render_alerts(client: WiFiSenseAPIClient, role: str) -> None:
     st.header("Alerts & Human Review")
     payload = client.alerts()
     stats = payload["stats"]
     st.info(
-        f"**Active Stage 1 Rule:** `{payload['stage1_rule']}` — {payload['stage1_rule_note']}  \n"
+        f"**Active Stage 1 Rule:** `{_esc(payload['stage1_rule'])}` — {_esc(payload['stage1_rule_note'])}  \n"
         f"**REAL False Alarms:** `{stats['real_false_alarms']}` (strictly excludes replay alerts) | "
         f"**Replay Alerts:** `{stats['replay_alerts']}`"
     )
@@ -153,42 +174,48 @@ def _render_alerts(client: WiFiSenseAPIClient) -> None:
         st.write("no data")
         return
 
+    can_review = role in {"admin", "reviewer"}
     for al in alerts:
         is_rep = bool(al.get("is_replay")) or al["source_type"] != "REAL"
-        badge = f"[REPLAY: {al['source_type']}]" if is_rep else "[REAL]"
+        badge = f"[REPLAY: {_esc(al['source_type'])}]" if is_rep else "[REAL]"
         header = (
-            f"{badge} {al['alert_text']} | {al['created_at_utc']} | "
-            f"Review: {al['review_status']} | Ack: {bool(al['acknowledged'])}"
+            f"{badge} {_esc(al['alert_text'])} | {_esc(al['created_at_utc'])} | "
+            f"Review: {_esc(al['review_status'])} | Ack: {bool(al['acknowledged'])}"
         )
         with st.expander(header, expanded=(al["review_status"] == "not_reviewed")):
             st.write(
-                f"- **Alert ID:** `{al['alert_id']}` | **Model:** `{al['model_version']}` "
+                f"- **Alert ID:** `{_esc(al['alert_id'])}` | **Model:** `{_esc(al['model_version'])}` "
                 f"(Pipeline verification model, not validated for fall detection)\n"
-                f"- **Stage 1 Rule:** `{al['stage1_rule']}` | **Confidence:** `{al['confidence_score']}` "
-                f"(`{al['confidence_category']}`) | **Signal Quality:** `{al['signal_quality']}`\n"
-                f"- **External Notification:** `{al['external_notification_status']}`"
+                f"- **Stage 1 Rule:** `{_esc(al['stage1_rule'])}` | **Confidence:** `{al['confidence_score']}` "
+                f"(`{_esc(al['confidence_category'])}`) | **Signal Quality:** `{al['signal_quality']}`\n"
+                f"- **External Notification:** `{_esc(al['external_notification_status'])}`"
             )
-            c1, c2 = st.columns([1, 2])
-            with c1:
-                if not al["acknowledged"] and st.button("Acknowledge", key=f"ack_{al['alert_id']}"):
-                    client.acknowledge_alert(al["alert_id"])
-                    st.rerun()
-            with c2:
-                status = st.selectbox(
-                    "Review Status",
-                    ["not_reviewed", "confirmed", "false_alarm", "uncertain"],
-                    index=["not_reviewed", "confirmed", "false_alarm", "uncertain"].index(
-                        al["review_status"]
-                    ),
-                    key=f"rev_{al['alert_id']}",
-                )
-                notes = st.text_input("Notes", key=f"note_{al['alert_id']}")
-                if st.button("Save Review", key=f"save_{al['alert_id']}"):
-                    client.review_alert(al["alert_id"], status, notes=notes)
-                    st.rerun()
+            if can_review:
+                c1, c2 = st.columns([1, 2])
+                with c1:
+                    if not al["acknowledged"] and st.button(
+                        "Acknowledge", key=f"ack_{al['alert_id']}"
+                    ):
+                        client.acknowledge_alert(al["alert_id"])
+                        st.rerun()
+                with c2:
+                    status = st.selectbox(
+                        "Review Status",
+                        ["not_reviewed", "confirmed", "false_alarm", "uncertain"],
+                        index=["not_reviewed", "confirmed", "false_alarm", "uncertain"].index(
+                            al["review_status"]
+                        ),
+                        key=f"rev_{al['alert_id']}",
+                    )
+                    notes = st.text_input("Notes", key=f"note_{al['alert_id']}")
+                    if st.button("Save Review", key=f"save_{al['alert_id']}"):
+                        client.review_alert(al["alert_id"], status, notes=notes)
+                        st.rerun()
+            else:
+                st.caption("Viewer role is read-only; review actions are disabled.")
 
 
-def _render_analytics(client: WiFiSenseAPIClient) -> None:
+def _render_analytics(client: WiFiSenseAPIClient, role: str) -> None:
     st.header("Analytics & Evaluation")
     data = client.analytics()
     for b in data["banners"]:
@@ -222,7 +249,6 @@ def _render_analytics(client: WiFiSenseAPIClient) -> None:
     else:
         st.caption(p5["pending_statement"])
         combined = p5.get("simulated_results", []) + p5.get("public_dataset_replay_results", [])
-        # Show exact unrounded false_alarms_per_hour as measured
         st.dataframe(pd.DataFrame(combined), width="stretch")
 
     st.subheader("Recorded Predictions Distribution")
@@ -233,19 +259,62 @@ def _render_analytics(client: WiFiSenseAPIClient) -> None:
         st.dataframe(pd.DataFrame(dist), width="stretch")
 
 
-def _render_dataset(client: WiFiSenseAPIClient) -> None:
-    st.header("Datasets & Recordings")
+def _render_dataset(client: WiFiSenseAPIClient, role: str) -> None:
+    st.header("Datasets, Labels & Statistics")
     ds = client.datasets()
+    sessions = ds["sessions"]
+    files = ds["files"]
 
-    st.subheader("Upload Safe CSV / JSONL Recording")
-    up = st.file_uploader("Choose .csv or .jsonl (<= 20 MB; .pkl forbidden)", type=["csv", "jsonl"])
-    src_lbl = st.selectbox("Data Source Label", ["SIMULATED", "PUBLIC DATASET", "REAL"])
-    if up is not None and st.button("Upload to Backend"):
-        res = client.upload_dataset(up.name, up.getvalue(), src_lbl)
-        st.success(f"Uploaded `{res['path']}` ({res['size_bytes']} bytes, `{res['source_type']}`).")
+    st.subheader("Dataset Summary Statistics")
+    if not sessions:
+        st.write("no data")
+    else:
+        sess_df = pd.DataFrame(sessions)
+        st.dataframe(
+            sess_df.groupby("source_type", as_index=False)["frame_count"].agg(
+                sessions="count", total_frames="sum"
+            ),
+            width="stretch",
+        )
+
+    if role == "admin":
+        st.subheader("Upload Safe CSV / JSONL Recording (Generated Filename Outside Web Root)")
+        up = st.file_uploader(
+            "Choose .csv or .jsonl (<= 20 MB; .pkl forbidden)", type=["csv", "jsonl"]
+        )
+        src_lbl = st.selectbox("Data Source Label", ["SIMULATED", "PUBLIC DATASET", "REAL"])
+        if up is not None and st.button("Upload to Backend"):
+            res = client.upload_dataset(up.name, up.getvalue(), src_lbl)
+            st.success(
+                f"Uploaded safely as `{_esc(res['generated_filename'])}` "
+                f"({res['size_bytes']} bytes, `{_esc(res['source_type'])}`)."
+            )
+
+        if sessions:
+            st.subheader("Label Session / Delete Participant Data")
+            c1, c2 = st.columns(2)
+            with c1:
+                sid = st.selectbox("Session to label", [s["session_id"] for s in sessions])
+                lbl = st.selectbox(
+                    "Activity label",
+                    ["walking", "sitting", "standing", "lying_down", "other_normal", "fall_like"],
+                )
+                note = st.text_input("Label note", key="lbl_note")
+                if st.button("Add Label"):
+                    row = next(s for s in sessions if s["session_id"] == sid)
+                    client.label_session(
+                        sid, row["started_at_utc"], row["ended_at_utc"] or row["started_at_utc"], lbl, note
+                    )
+                    st.success("Label recorded.")
+            with c2:
+                pids = sorted({s["participant_id"] for s in sessions if s.get("participant_id")})
+                if pids:
+                    del_pid = st.selectbox("Participant ID to delete", pids)
+                    if st.button("Delete Participant Data"):
+                        res = client.delete_participant(del_pid)
+                        st.warning(f"Deleted participant `{_esc(del_pid)}`: {res}")
 
     st.subheader("Stored Files (Files > 20 MB Blocked from UI Rendering)")
-    files = ds["files"]
     if not files:
         st.write("no data")
     else:
@@ -255,39 +324,55 @@ def _render_dataset(client: WiFiSenseAPIClient) -> None:
             sel = st.selectbox("Preview file (bounded to 100 rows)", previewable)
             if st.button("Preview File"):
                 prev = client.preview_dataset(sel, max_rows=100)
-                st.write(f"Source Type: `{prev['source_type']}` | Rows previewed: `{prev['preview_count']}`")
+                st.write(
+                    f"Source Type: `{_esc(prev['source_type'])}` | Rows previewed: `{prev['preview_count']}`"
+                )
                 st.dataframe(pd.DataFrame(prev["rows"]), width="stretch")
 
     st.subheader("Database Sessions")
-    sessions = ds["sessions"]
     if not sessions:
         st.write("no data")
     else:
         st.dataframe(pd.DataFrame(sessions), width="stretch")
 
 
-def _render_models(client: WiFiSenseAPIClient) -> None:
-    st.header("Models (SHA-256 Verified)")
+def _render_models(client: WiFiSenseAPIClient, role: str) -> None:
+    st.header("Models (SHA-256 Verified & Rollback)")
     data = client.models()
     st.warning(data["honesty_label"])
-    st.write(f"**Active Version:** `{data['active_version']}`")
+    st.write(
+        f"**Active Version:** `{_esc(data['active_version'])}` | "
+        f"**Previous Version:** `{_esc(data.get('previous_version') or 'no data')}`"
+    )
     models = data["models"]
     if not models:
         st.write("no data")
         return
     st.dataframe(pd.DataFrame(models), width="stretch")
-    versions = [m["version"] for m in models]
-    target = st.selectbox("Switch active model version", versions)
-    if st.button("Switch Model (Verifies SHA-256 Manifest)"):
-        res = client.switch_model(target)
-        st.success(f"Activated `{res['active_version']}` (SHA-256 verified).")
-        st.rerun()
+    if role == "admin":
+        versions = [m["version"] for m in models]
+        target = st.selectbox("Switch active model version", versions)
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("Switch Model (Verifies SHA-256 Manifest)"):
+                res = client.switch_model(target)
+                st.success(f"Activated `{_esc(res['active_version'])}` (SHA-256 verified).")
+                st.rerun()
+        with c2:
+            if data.get("previous_version") and st.button("Rollback to Previous Model"):
+                res = client.rollback_model()
+                st.success(f"Rolled back to `{_esc(res['active_version'])}`.")
+                st.rerun()
 
 
-def _render_settings(client: WiFiSenseAPIClient) -> None:
-    st.header("Settings, Backup & Audit Logs")
+def _render_settings(client: WiFiSenseAPIClient, role: str) -> None:
+    st.header("Settings, Retention, Users & Audit Logs")
     cfg = client.settings()
     st.json({k: v for k, v in cfg.items() if k != "users"})
+
+    if role != "admin":
+        st.info("Settings changes, retention purges, user management, and audit logs require admin role.")
+        return
 
     with st.form("settings_form"):
         dup_s = st.number_input(
@@ -317,11 +402,32 @@ def _render_settings(client: WiFiSenseAPIClient) -> None:
             )
             st.success("Settings updated and logged.")
 
-    if st.button("Backup SQLite Database"):
-        b = client.backup_database()
-        st.success(f"Backup written to `{b['backup_path']}`.")
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("Retention Purge Dry-Run"):
+            res = client.purge_retention(int(cfg["retention_days"]), dry_run=True)
+            st.json(res)
+        if st.button("Execute Retention Purge"):
+            res = client.purge_retention(int(cfg["retention_days"]), dry_run=False)
+            st.warning(res)
+    with c2:
+        if st.button("Backup SQLite Database"):
+            b = client.backup_database()
+            st.success(f"Backup written to `{_esc(b['backup_path'])}`.")
 
-    st.subheader("Audit Logs")
+    st.subheader("Users (Admin Only)")
+    if cfg.get("users"):
+        st.dataframe(pd.DataFrame(cfg["users"]), width="stretch")
+    with st.form("create_user_form"):
+        new_u = st.text_input("Username")
+        new_pw = st.text_input("Password (min 8 chars)", type="password")
+        new_r = st.selectbox("Role", ["viewer", "reviewer", "admin"])
+        if st.form_submit_button("Create User"):
+            client.create_user(new_u, new_pw, new_r)
+            st.success(f"Created user `{_esc(new_u)}` ({_esc(new_r)}).")
+            st.rerun()
+
+    st.subheader("Audit Logs (Admin Only)")
     logs = client.logs()["logs"]
     if not logs:
         st.write("no data")
@@ -332,21 +438,54 @@ def _render_settings(client: WiFiSenseAPIClient) -> None:
 def main() -> None:
     st.sidebar.title("Wi-FiSense")
     st.sidebar.caption("Local Research Prototype (Not a Medical Device)")
+
+    probe = _api()
+    try:
+        probe.health()
+    except Exception as exc:  # noqa: BLE001
+        st.error(
+            f"FastAPI backend is unreachable at `{_esc(API_URL)}` ({_esc(exc)}). "
+            "Start it first with `python run.py serve-api`."
+        )
+        st.divider()
+        st.caption(FOOTER_TEXT)
+        return
+
+    if "auth_token" not in st.session_state:
+        st.session_state["auth_token"] = None
+        st.session_state["auth_user"] = None
+
+    if not st.session_state["auth_token"]:
+        st.title("Wi-FiSense Sign In")
+        with st.form("login_form"):
+            uname = st.text_input("Username")
+            pw = st.text_input("Password", type="password")
+            if st.form_submit_button("Sign In"):
+                try:
+                    res = probe.login(uname, pw)
+                    st.session_state["auth_token"] = res["access_token"]
+                    st.session_state["auth_user"] = res["user"]
+                    st.rerun()
+                except Exception as exc:  # noqa: BLE001
+                    st.error(f"Sign-in failed ({_esc(exc)}).")
+        st.divider()
+        st.caption(FOOTER_TEXT)
+        return
+
+    user = st.session_state["auth_user"]
+    role = str(user["role"])
+    st.sidebar.success(f"Signed in: `{_esc(user['username'])}` ({_esc(role)})")
+    if st.sidebar.button("Sign Out"):
+        st.session_state["auth_token"] = None
+        st.session_state["auth_user"] = None
+        st.rerun()
+
     page = st.sidebar.radio(
         "Navigation",
         ["Overview", "Live", "Alerts", "Analytics", "Dataset", "Models", "Settings"],
     )
 
-    client = _api()
-    try:
-        client.health()
-    except Exception as exc:  # noqa: BLE001
-        st.error(
-            f"FastAPI backend is unreachable at `{API_URL}` ({exc}). "
-            "Start it first with `python run.py serve-api`."
-        )
-        return
-
+    client = _api(token=st.session_state["auth_token"])
     pages = {
         "Overview": _render_overview,
         "Live": _render_live,
@@ -356,7 +495,9 @@ def main() -> None:
         "Models": _render_models,
         "Settings": _render_settings,
     }
-    pages[page](client)
+    pages[page](client, role)
+    st.divider()
+    st.caption(FOOTER_TEXT)
 
 
 if __name__ == "__main__":

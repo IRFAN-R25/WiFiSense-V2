@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -27,11 +29,16 @@ class DatabaseRepository:
     def __init__(self, db_path: str | Path = "datasets/wifisense.db") -> None:
         self.db_path = init_database(db_path)
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(self.db_path, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     # --- Audit Logs ---
     def add_log(
@@ -68,10 +75,12 @@ class DatabaseRepository:
 
     # --- Users (Argon2id hashed passwords, RBAC) ---
     def create_user(
-        self, username: str, password: str, role: str = "operator"
+        self, username: str, password: str, role: str = "viewer", actor: str = "system"
     ) -> dict[str, Any]:
-        if role not in {"admin", "operator", "viewer"}:
+        if role not in {"admin", "reviewer", "viewer"}:
             raise ValueError(f"Invalid role: {role!r}")
+        if not username or len(username.strip()) < 2:
+            raise ValueError("Username must be at least 2 characters.")
         if len(password) < 8:
             raise ValueError("Password must be at least 8 characters.")
         pw_hash = _HASHER.hash(password)
@@ -82,11 +91,15 @@ class DatabaseRepository:
                 INSERT INTO users (username, password_hash, role, is_active, created_at_utc)
                 VALUES (?, ?, ?, 1, ?)
                 """,
-                (username, pw_hash, role, now),
+                (username.strip(), pw_hash, role, now),
             )
             conn.commit()
-        self.add_log("user_created", actor="system", target=username, details={"role": role})
-        return {"username": username, "role": role, "created_at_utc": now}
+        self.add_log("user_created", actor=actor, target=username.strip(), details={"role": role})
+        return {"username": username.strip(), "role": role, "created_at_utc": now}
+
+    def user_count(self) -> int:
+        with self._connect() as conn:
+            return int(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0])
 
     def verify_user(self, username: str, password: str) -> Optional[dict[str, Any]]:
         with self._connect() as conn:
@@ -303,19 +316,37 @@ class DatabaseRepository:
             )
             conn.commit()
 
-    def set_active_model(self, version: str, actor: str = "operator") -> None:
+    def set_active_model(self, version: str, actor: str = "admin") -> Optional[str]:
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT version FROM model_versions WHERE version = ?", (version,)
             ).fetchone()
             if row is None:
                 raise KeyError(f"Unknown model version: {version}")
+            prev_row = conn.execute(
+                "SELECT version FROM model_versions WHERE is_active = 1 LIMIT 1"
+            ).fetchone()
+            prev_ver = prev_row["version"] if prev_row else None
             conn.execute("UPDATE model_versions SET is_active = 0")
             conn.execute(
-                "UPDATE model_versions SET is_active = 1 WHERE version = ?", (version,)
+                "UPDATE model_versions SET is_active = 1, previous_model_version = ? WHERE version = ?",
+                (prev_ver, version),
             )
             conn.commit()
-        self.add_log("model_switched", actor=actor, target=version)
+        self.add_log(
+            "model_switched",
+            actor=actor,
+            target=version,
+            details={"previous_version": prev_ver},
+        )
+        return prev_ver
+
+    def get_previous_model_version(self) -> Optional[str]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT previous_model_version FROM model_versions WHERE is_active = 1 LIMIT 1"
+            ).fetchone()
+        return row["previous_model_version"] if row else None
 
     def list_model_versions(self) -> list[dict[str, Any]]:
         with self._connect() as conn:
@@ -563,12 +594,132 @@ class DatabaseRepository:
                 rows = conn.execute("SELECT * FROM reviews ORDER BY id DESC LIMIT 200").fetchall()
             return [dict(r) for r in rows]
 
+    # --- Retention Purge & Participant Deletion ---
+    def purge_expired_sessions(
+        self,
+        cutoff_utc_iso: str,
+        managed_dirs: tuple[Path, ...],
+        dry_run: bool = True,
+        actor: str = "admin",
+    ) -> dict[str, Any]:
+        """Dry-run or execute retention purge of sessions older than cutoff_utc_iso."""
+        with self._connect() as conn:
+            old_sessions = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT session_id, data_path, started_at_utc FROM sessions WHERE started_at_utc < ?",
+                    (cutoff_utc_iso,),
+                ).fetchall()
+            ]
+            sids = [s["session_id"] for s in old_sessions]
+            if not sids:
+                summary = {
+                    "dry_run": dry_run,
+                    "cutoff_utc": cutoff_utc_iso,
+                    "sessions_affected": 0,
+                    "predictions_affected": 0,
+                    "verifications_affected": 0,
+                    "files_deleted": 0,
+                    "session_ids": [],
+                }
+                self.add_log(
+                    "retention_purge_dry_run" if dry_run else "retention_purge_executed",
+                    actor=actor,
+                    details=summary,
+                )
+                return summary
+
+            placeholders = ",".join("?" for _ in sids)
+            pred_cnt = conn.execute(
+                f"SELECT COUNT(*) FROM predictions WHERE session_id IN ({placeholders})", sids
+            ).fetchone()[0]
+            ver_cnt = conn.execute(
+                f"SELECT COUNT(*) FROM verifications WHERE session_id IN ({placeholders})", sids
+            ).fetchone()[0]
+
+            files_deleted = 0
+            resolved_roots = [d.resolve() for d in managed_dirs]
+            if not dry_run:
+                for s in old_sessions:
+                    dp = s.get("data_path")
+                    if dp:
+                        p = Path(dp).resolve()
+                        if p.exists() and any(root in p.parents for root in resolved_roots):
+                            p.unlink()
+                            files_deleted += 1
+                conn.execute(
+                    f"DELETE FROM sessions WHERE session_id IN ({placeholders})", sids
+                )
+                conn.commit()
+
+        summary = {
+            "dry_run": dry_run,
+            "cutoff_utc": cutoff_utc_iso,
+            "sessions_affected": len(sids),
+            "predictions_affected": int(pred_cnt),
+            "verifications_affected": int(ver_cnt),
+            "files_deleted": files_deleted,
+            "session_ids": sids,
+        }
+        self.add_log(
+            "retention_purge_dry_run" if dry_run else "retention_purge_executed",
+            actor=actor,
+            details=summary,
+        )
+        return summary
+
+    def delete_participant_data(
+        self,
+        participant_id: str,
+        managed_dirs: tuple[Path, ...],
+        actor: str = "admin",
+    ) -> dict[str, Any]:
+        """Delete a participant's sessions, predictions, verifications, labels, and managed files."""
+        resolved_roots = [d.resolve() for d in managed_dirs]
+        with self._connect() as conn:
+            sessions = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT session_id, data_path FROM sessions WHERE participant_id = ?",
+                    (participant_id,),
+                ).fetchall()
+            ]
+            sids = [s["session_id"] for s in sessions]
+            files_deleted = 0
+            if sids:
+                placeholders = ",".join("?" for _ in sids)
+                for s in sessions:
+                    dp = s.get("data_path")
+                    if dp:
+                        p = Path(dp).resolve()
+                        if p.exists() and any(root in p.parents for root in resolved_roots):
+                            p.unlink()
+                            files_deleted += 1
+                conn.execute(
+                    f"DELETE FROM sessions WHERE session_id IN ({placeholders})", sids
+                )
+            cur = conn.execute(
+                "DELETE FROM participants WHERE participant_id = ?", (participant_id,)
+            )
+            conn.commit()
+            participant_deleted = cur.rowcount > 0
+
+        result = {
+            "participant_id": participant_id,
+            "participant_deleted": participant_deleted,
+            "sessions_deleted": len(sids),
+            "files_deleted": files_deleted,
+        }
+        self.add_log("participant_deleted", actor=actor, target=participant_id, details=result)
+        return result
+
     # --- Backup & Export ---
     def backup_database(self, dest_path: str | Path) -> Path:
         dest = Path(dest_path)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as src, sqlite3.connect(dest) as dst:
-            src.backup(dst)
+        with self._connect() as src, closing(sqlite3.connect(dest)) as dst:
+            with dst:
+                src.backup(dst)
         self.add_log("database_backup", actor="system", target=str(dest))
         return dest
 
