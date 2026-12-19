@@ -248,8 +248,20 @@ def _tune_rejection_threshold(
     return best_thr, curve
 
 
-def _build_svm_estimator(c_val: float, gamma: str, min_class_count: int, seed: int) -> Any:
-    base_svc = SVC(C=c_val, gamma=gamma, kernel="rbf", random_state=seed)
+def _build_svm_estimator(
+    c_val: float,
+    gamma: str,
+    min_class_count: int,
+    seed: int,
+    class_weight: Optional[str] = None,
+) -> Any:
+    base_svc = SVC(
+        C=c_val,
+        gamma=gamma,
+        kernel="rbf",
+        class_weight=class_weight,
+        random_state=seed,
+    )
     calib_cv = min(3, min_class_count)
     if calib_cv >= 2:
         return CalibratedClassifierCV(
@@ -315,6 +327,7 @@ def train_baseline_models(
             n_estimators=n_est,
             max_depth=max_d,
             min_samples_leaf=min_leaf,
+            class_weight=config.class_weight,
             random_state=config.random_seed,
             n_jobs=1,
         )
@@ -369,7 +382,9 @@ def train_baseline_models(
         fold_scores = []
         for f_tr, f_va in folds:
             _, counts = np.unique(y_tr[f_tr], return_counts=True)
-            est = _build_svm_estimator(c_val, gamma, int(np.min(counts)), config.random_seed)
+            est = _build_svm_estimator(
+                c_val, gamma, int(np.min(counts)), config.random_seed, config.class_weight
+            )
             est.fit(X_tr[f_tr], y_tr[f_tr])
             preds = est.predict(X_tr[f_va])
             fold_scores.append(_score_metric(y_tr[f_va], preds, config.selection_criterion))
@@ -382,7 +397,11 @@ def train_baseline_models(
 
     _, full_counts = np.unique(y_tr, return_counts=True)
     final_svm = _build_svm_estimator(
-        best_svm_c, best_svm_g, int(np.min(full_counts)), config.random_seed
+        best_svm_c,
+        best_svm_g,
+        int(np.min(full_counts)),
+        config.random_seed,
+        config.class_weight,
     )
     final_svm.fit(X_tr, y_tr)
     svm_val_probs = final_svm.predict_proba(X_va)

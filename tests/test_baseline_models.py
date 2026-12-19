@@ -324,3 +324,23 @@ def test_metrics_match_hand_calculated_tiny_example() -> None:
     assert rep.per_class_metrics["standing"].f1 == pytest.approx(0.8, abs=1e-4)
     assert rep.rejection_rate == 0.0
     assert wilson_confidence_interval(3, 4)[0] < 0.75 < wilson_confidence_interval(3, 4)[1]
+
+
+def test_class_weight_balanced_mode_trains_cleanly() -> None:
+    pre_cfg, feat_cfg, sel_cfg, ext, splits, df_tr, df_va, df_te = _build_two_class_splits()
+    pipe = FeaturePipeline(sel_cfg)
+    pipe.fit(df_tr, ext.feature_names)
+    mod_cfg = ModelTrainingConfig(
+        random_seed=42,
+        cv_folds=2,
+        rf_n_estimators=[20],
+        rf_max_depth=[5],
+        rf_min_samples_leaf=[1],
+        svm_c_values=[1.0],
+        svm_gamma_values=["scale"],
+        class_weight="balanced",
+    )
+    models = train_baseline_models(df_tr, df_va, pipe, mod_cfg)
+    assert models["random_forest"].classifier.class_weight == "balanced"
+    preds, _, _, _ = models["svm_rbf"].predict_dataframe(df_te)
+    assert len(preds) == len(df_te)

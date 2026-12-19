@@ -80,6 +80,36 @@ Additional feature-extraction measurements (`evaluation/features/phase3_summary.
 | `random_forest` **(Selected)** | `0.5691 ± 0.0800` | `0.3994 ± 0.1458` | `0.5792` (`0.5579–0.6001`) | `0.4494` | `0.8221` | `0.3866` | `0.4394` | `13.0286 / 17.2874` |
 | `svm_rbf` | `0.5606 ± 0.0530` | `0.3575 ± 0.0801` | `0.5730` (`0.5517–0.5940`) | `0.3780` | `0.9067` | `0.5927` | `0.3628` | `8.7132 / 12.1538` |
 
+### Phase 9b Per-Person Headline, Same-Day `ID2` Control & Binary Class-Balanced LOPO (`PUBLIC DATASET`)
+
+1. **Same-Day `ID2` Control (`2023-11-13` only: `320` `fall` / `709` windows vs `52` `stand` / `112` windows; session-separated 60/20/20 × 3 seeds; majority baseline = `0.8636`, balanced chance = `0.5000`):**
+
+| Weighting | Model | 3-Seed Acc (Mean ± SD) | 3-Seed Balanced Acc | 3-Seed Macro F1 | `fall_like` Recall | `standing` FPR |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `unweighted` | `random_forest` | `0.9353 ± 0.0105` | `0.7954 ± 0.0278` | `0.8458 ± 0.0243` | `0.9930 ± 0.0002` | `0.4020 ± 0.0553` |
+| `unweighted` | `svm_rbf` | `0.9010 ± 0.0213` | `0.6825 ± 0.0722` | `0.7285 ± 0.0844` | `0.9907 ± 0.0038` | `0.6256 ± 0.1456` |
+| `class_balanced` | `random_forest` | `0.9091 ± 0.0140` | `0.8159 ± 0.0574` | `0.8151 ± 0.0315` | `0.9482 ± 0.0140` | `0.3163 ± 0.1240` |
+| `class_balanced` | `svm_rbf` | `0.8869 ± 0.0160` | `0.6693 ± 0.0362` | `0.7084 ± 0.0403` | `0.9764 ± 0.0044` | `0.6378 ± 0.0716` |
+
+*Same-day RF survives above chance (`0.8159` balanced acc) while SVM shows high `standing` FPR (`0.6378`), and `ID2` `2023-11-13` falls remain sequentially ordered.*
+
+2. **Headline Per-Person Summary (`ID2` Shown Separately & Excluded Row, Same LOPO Folds, Binary `class_weight="balanced"`, Untouched Test Windows):**
+
+| Experiment & Cohort | Model | Accuracy | Balanced Acc | Macro F1 | `fall_like` Recall | Non-Fall FPR |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 5-Class LOPO — 9 people (excl. `ID2`) | `random_forest` | `0.5673 ± 0.0846` | `0.4480 ± 0.1428` | `0.3942 ± 0.1536` | `0.7778 ± 0.2696` | `0.3088 ± 0.2278` |
+| 5-Class LOPO — `ID2` only (`1,426` win) | `random_forest` | `0.5849` | `0.4300` | `0.4458` | `0.8449` | `0.4240` |
+| 5-Class LOPO — 9 people (excl. `ID2`) | `svm_rbf` | `0.5585 ± 0.0558` | `0.4055 ± 0.1009` | `0.3558 ± 0.0848` | `0.8430 ± 0.1818` | `0.4639 ± 0.2790` |
+| 5-Class LOPO — `ID2` only (`1,426` win) | `svm_rbf` | `0.5799` | `0.3651` | `0.3723` | `0.9379` | `0.6541` |
+| Binary Balanced LOPO — 10 people | `random_forest` | `0.7315 ± 0.1188` | `0.7333 ± 0.1171` | `0.7162 ± 0.1357` | `0.7093 ± 0.2906` | `0.2428 ± 0.1778` |
+| Binary Balanced LOPO — 9 excl. `ID2` | `random_forest` | `0.7357 ± 0.1252` | `0.7376 ± 0.1234` | `0.7186 ± 0.1437` | `0.7122 ± 0.3080` | `0.2370 ± 0.1876` |
+| Binary Balanced LOPO — `ID2` only | `random_forest` | `0.6942` | `0.6942` | `0.6942` | `0.6827` | `0.2943` |
+| Binary Balanced LOPO — 10 people | `svm_rbf` | `0.7100 ± 0.1184` | `0.7118 ± 0.1167` | `0.6865 ± 0.1449` | `0.6780 ± 0.3105` | `0.2543 ± 0.2239` |
+| Binary Balanced LOPO — 9 excl. `ID2` | `svm_rbf` | `0.7091 ± 0.1255` | `0.7112 ± 0.1238` | `0.6831 ± 0.1532` | `0.6760 ± 0.3293` | `0.2538 ± 0.2375` |
+| Binary Balanced LOPO — `ID2` only | `svm_rbf` | `0.7181` | `0.7180` | `0.7179` | `0.6953` | `0.2594` |
+
+Per-person `ID0`–`ID9` rows and pooled OOF tables: [../evaluation/models/wifall/wifall_phase9b_report.md](../evaluation/models/wifall/wifall_phase9b_report.md).
+
 - **Stage 1/2 on WiFall `~3 s` clips (validation-tuned per fold):**
   - `Stage 1 (signal_only)`: window recall `0.4564 ± 0.2503` (FPR `0.3986`), file recall `0.6366 ± 0.2557` (FPR `0.5793`).
   - `Stage 1 (classifier_assisted)`: window recall `0.8010 ± 0.2100` (FPR `0.4053`), file recall `0.8659 ± 0.1744` (FPR `0.4841`).

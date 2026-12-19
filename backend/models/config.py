@@ -40,6 +40,7 @@ class ModelTrainingConfig(BaseModel):
     min_accepted_fraction: float = Field(default=0.50, gt=0.0, le=1.0)
     novelty_method: Literal["isolation_forest", "none"] = "isolation_forest"
     novelty_contamination: float = Field(default=0.05, gt=0.0, lt=0.5)
+    class_weight: Optional[Literal["balanced"]] = None
     selection_criterion: Literal["macro_f1", "balanced_accuracy", "accuracy"] = "macro_f1"
     artifacts_dir: str = "trained_models"
     evaluation_dir: str = "evaluation/models"

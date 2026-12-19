@@ -105,6 +105,14 @@ Runners implemented in `backend/models/cross_eval.py` and executed via `scripts/
   - Missing classes: `lying_down` = `no data`, `unknown` = `no data (rejection sink)`.
 - **Stage 1/2 (`~3 s` file-level labels only):** `signal_only` file recall `0.6366` (FPR `0.5793`), `classifier_assisted` file recall `0.8659` (FPR `0.4841`); default Stage 2 `follow_window_count=5` resolves to `UNCERTAIN` on short ~3 s clips; **detection delay & false alarms/hr remain PENDING for `REAL` continuous recordings.**
 
+### Phase 9b Confound Controls (`PUBLIC DATASET` — WiFall, `wifall_phase9b_report.md`)
+
+- **Same-Day `ID2` Control (`2023-11-13` `fall` `709` win vs `stand` `112` win, majority baseline `0.8636`):** Class-balanced 3-seed balanced accuracy reached `0.8159 ± 0.0574` (`random_forest`, `fall_like` recall `0.9482`, `standing` FPR `0.3163`) and `0.6693 ± 0.0362` (`svm_rbf`, `fall_like` recall `0.9764`, `standing` FPR `0.6378`); unweighted RF/SVM achieved `0.7954 ± 0.0278` (FPR `0.4020`) and `0.6825 ± 0.0722` (FPR `0.6256`).
+- **Headline Per-Person Binary Class-Balanced LOPO (Untouched Test People):**
+  - Excluding `ID2` (`9` balanced people): `random_forest` Acc `0.7357 ± 0.1252`, Balanced Acc `0.7376 ± 0.1234`, Macro F1 `0.7186 ± 0.1437`, `fall_like` recall `0.7122 ± 0.3080`, Non-Fall FPR `0.2370 ± 0.1876`; `svm_rbf` Acc `0.7091 ± 0.1255`, Balanced Acc `0.7112 ± 0.1238`, Macro F1 `0.6831 ± 0.1532`, `fall_like` recall `0.6760 ± 0.3293`, Non-Fall FPR `0.2538 ± 0.2375`.
+  - `ID2` alone (`1,426` win): `random_forest` Acc `0.6942` (recall `0.6827`, FPR `0.2943`); `svm_rbf` Acc `0.7181` (recall `0.6953`, FPR `0.2594`).
+  - Note: Interleaved sessions `ID4`/`ID5` had markedly lower binary recall (`0.2308`/`0.2432` RF; `0.2821`/`0.1081` SVM) alongside low FPR (`0.1622`/`0.0526` RF; `0.1081`/`0.0263` SVM).
+
 ---
 
 ## 7. Required Test Matrix (Specification Sections 4, 5, 7, 8 — referenced as "section 15" in prompt)
