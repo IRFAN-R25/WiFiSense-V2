@@ -182,3 +182,16 @@ Wifisense/
   requirements.txt   # Pinned Python dependencies
   .env.example       # Environment variable template (never commit .env)
 ```
+
+---
+
+## 11. Team Members
+
+| Name | Roll Number | Role |
+| --- | --- | --- |
+| Madhumithra | [Roll Number] | Team Lead, Wi-Fi Sensing Hardware |
+| Gayathri devi V | `7376252AL124` | Wi-Fi Hardware Integration and Data Acquisition |
+| Pradakshina A B H | `7376252AL181` | Signal Processing and Feature Extraction |
+| DUL HIFUL L | `7376252AL123` | Machine Learning and Fall Detection |
+| MOHAMED IRFAN R | `7376252AD242` | Temporal Verification and Alert Hardware |
+| Amshini S | `7376252AL109` | Dashboard, Event Logging and System Integration |
