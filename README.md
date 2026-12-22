@@ -189,7 +189,7 @@ Wifisense/
 
 | Name | Roll Number | Role |
 | --- | --- | --- |
-| Madhumithra | [Roll Number] | Team Lead, Wi-Fi Sensing Hardware |
+| Madhumithra | 7376252AD228 | Team Lead, Wi-Fi Sensing Hardware |
 | Gayathri devi V | `7376252AL124` | Wi-Fi Hardware Integration and Data Acquisition |
 | Pradakshina A B H | `7376252AL181` | Signal Processing and Feature Extraction |
 | DUL HIFUL L | `7376252AL123` | Machine Learning and Fall Detection |
