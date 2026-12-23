@@ -101,11 +101,13 @@ Every recording and report must carry one explicit provenance tag: **`REAL`**, *
    ```
 4. Start the **FastAPI backend** (Terminal 1, `http://127.0.0.1:8000`):
    ```powershell
-   python run.py serve-api
+   .\scripts\start_backend.ps1
+   # or directly: python run.py serve-api
    ```
 5. Start the **Streamlit dashboard** (Terminal 2, `http://127.0.0.1:8501`):
    ```powershell
-   python run.py serve-dashboard
+   .\scripts\start_frontend.ps1
+   # or launch both together: .\scripts\start_all.ps1
    ```
 6. Open `http://127.0.0.1:8501` in your browser and sign in with `WIFISENSE_ADMIN_USER` / `WIFISENSE_ADMIN_PASSWORD` (created automatically on first startup when `users` is empty). Additional `reviewer` and `viewer` accounts can be added by an `admin` on the **Settings** page.
 

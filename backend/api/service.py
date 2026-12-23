@@ -196,7 +196,7 @@ class PipelineService:
     def _check_model_compatibility(
         self, frames: list[CSIFrame], feat_df: Any
     ) -> tuple[bool, str]:
-        """Check whether the active model matches input feature schema and subcarrier profile."""
+        """Verify feature schema, preprocessing config, and subcarrier profile before inference."""
         if self.active_model is None:
             return False, "No trained model loaded; using signal_only Stage 1 fallback."
         required_cols = list(self.active_model.feature_pipeline.report.kept_features)
@@ -207,6 +207,35 @@ class PipelineService:
                 f"Incompatible feature schema (missing {len(missing_cols)} required features); "
                 "using signal_only Stage 1 fallback.",
             )
+        # Verify preprocessing configuration (sample rate, window duration, normalization mode)
+        bdir = self.models_dir / self.active_model_version
+        pre_meta_path = bdir / "preprocessing_config.json"
+        if pre_meta_path.exists():
+            try:
+                model_pre = json.loads(pre_meta_path.read_text(encoding="utf-8"))
+                if float(model_pre.get("target_rate_hz", self.pre_cfg.target_rate_hz)) != float(self.pre_cfg.target_rate_hz):
+                    return (
+                        False,
+                        f"Incompatible sample rate for {self.active_model_version} "
+                        f"(expected {model_pre.get('target_rate_hz')} Hz, got {self.pre_cfg.target_rate_hz} Hz); "
+                        "using signal_only Stage 1 fallback.",
+                    )
+                if float(model_pre.get("window_seconds", self.pre_cfg.window_seconds)) != float(self.pre_cfg.window_seconds):
+                    return (
+                        False,
+                        f"Incompatible window duration for {self.active_model_version} "
+                        f"(expected {model_pre.get('window_seconds')} s, got {self.pre_cfg.window_seconds} s); "
+                        "using signal_only Stage 1 fallback.",
+                    )
+                if model_pre.get("normalization_mode", self.pre_cfg.normalization_mode) != self.pre_cfg.normalization_mode:
+                    return (
+                        False,
+                        f"Incompatible normalization mode for {self.active_model_version} "
+                        f"(expected {model_pre.get('normalization_mode')}, got {self.pre_cfg.normalization_mode}); "
+                        "using signal_only Stage 1 fallback.",
+                    )
+            except Exception:  # noqa: BLE001
+                pass
         # Enforce hardware subcarrier profile compatibility when model metadata declares it
         sub_count = len(frames[0].amplitudes) if frames and frames[0].amplitudes else None
         if sub_count is not None:
