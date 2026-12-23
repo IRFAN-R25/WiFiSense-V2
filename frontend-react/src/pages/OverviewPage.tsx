@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
+  CheckCircle2,
   Cpu,
   HardDrive,
   Loader2,
@@ -15,13 +16,23 @@ import { ReviewStatusBadge, RuleBadge, SourceBadge } from '../components/Badges'
 import { SignalChart } from '../components/SignalChart'
 import { VerificationStateMachine } from '../components/VerificationStateMachine'
 import type { PageId } from '../components/AppShell'
-import type { LiveSnapshot, OverviewResponse } from '../types/api'
+import type { DataSourceType, LiveSnapshot, OverviewResponse } from '../types/api'
 
 export function OverviewPage({ onNavigate }: { onNavigate?: (page: PageId) => void }) {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null)
+  const [uploadSource, setUploadSource] = useState<DataSourceType>('PUBLIC DATASET')
   const [loading, setLoading] = useState(true)
+  const [detectStage, setDetectStage] = useState<string | null>(null)
+  const [detectResult, setDetectResult] = useState<{
+    tone: 'success' | 'uncertain' | 'alert' | 'error'
+    title: string
+    detail: string
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -42,6 +53,58 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (page: PageId) => vo
   useEffect(() => {
     void load()
   }, [load])
+
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !token) return
+
+    setDetectResult(null)
+    setDetectStage('Validating & uploading CSV...')
+    try {
+      const uploaded = await api.uploadDataset(token, file, uploadSource)
+      setDetectStage('Analyzing CSI signal & Stage 1/2 verification...')
+      const snap = await api.triggerFileReplay(token, uploaded.path, uploadSource)
+      setSnapshot(snap)
+      const ov = await api.overview(token)
+      setOverview(ov)
+
+      const lastD = snap.decisions.at(-1)
+      if (snap.alerts_raised.length > 0) {
+        setDetectResult({
+          tone: 'alert',
+          title: snap.alerts_raised[0].alert_text,
+          detail: `${file.name} (${uploaded.frames_validated} frames, ${snap.decisions.length} windows, ${snap.active_stage1_rule}) — ${snap.alerts_raised.length} Stage 2 verified alert(s) raised.`,
+        })
+      } else if (snap.pending_resolved_at_end) {
+        setDetectResult({
+          tone: 'uncertain',
+          title: 'Verification Incomplete (UNCERTAIN)',
+          detail: `${file.name} (${uploaded.frames_validated} frames, ${snap.decisions.length} windows, ${snap.active_stage1_rule}) ended before Stage 2 could complete 5 follow windows. No alert raised.`,
+        })
+      } else if (snap.decisions.length <= 5) {
+        setDetectResult({
+          tone: 'uncertain',
+          title: `Short Clip Analyzed — ${lastD?.predicted_activity ?? 'unknown'}`,
+          detail: `${file.name} (${uploaded.frames_validated} frames, ${snap.decisions.length} window(s)) is shorter than Stage 2's 5-window verification horizon (~4.5 s). Showing classification result only; no Stage 2 alert raised.`,
+        })
+      } else {
+        setDetectResult({
+          tone: 'success',
+          title: `Analysis Complete — ${lastD?.predicted_activity ?? 'normal'}`,
+          detail: `${file.name} (${uploaded.frames_validated} frames, ${snap.decisions.length} windows, ${snap.active_stage1_rule}). No suspected-fall alerts raised.`,
+        })
+      }
+    } catch (err) {
+      setDetectResult({
+        tone: 'error',
+        title: 'CSV Validation / Analysis Failed',
+        detail: err instanceof Error ? err.message : 'Unable to upload or analyze the selected CSV.',
+      })
+    } finally {
+      setDetectStage(null)
+    }
+  }
 
   if (loading && !overview) {
     return (
@@ -87,16 +150,34 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (page: PageId) => vo
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {onNavigate && (
-            <button
-              type="button"
-              onClick={() => onNavigate('datasets')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              Upload &amp; Detect
-            </button>
-          )}
+          <select
+            aria-label="CSV Source Type"
+            value={uploadSource}
+            onChange={(e) => setUploadSource(e.target.value as DataSourceType)}
+            disabled={Boolean(detectStage) || !isAdmin}
+            className="rounded-xl border border-[#1E2E47] bg-[#111C2E] px-2.5 py-1.5 font-mono text-[11px] text-slate-200 disabled:opacity-50"
+          >
+            <option value="PUBLIC DATASET">PUBLIC DATASET</option>
+            <option value="SIMULATED">SIMULATED</option>
+            <option value="REAL">REAL (replay)</option>
+          </select>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.jsonl"
+            onChange={(e) => void handleFileSelected(e)}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={!isAdmin || Boolean(detectStage)}
+            title={!isAdmin ? 'Admin role required to upload CSV files' : 'Upload CSV and immediately run CSI detection'}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {detectStage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+            {detectStage ? 'Analyzing...' : isAdmin ? 'Upload & Detect' : 'Upload (Admin Only)'}
+          </button>
           <button
             type="button"
             onClick={() => void load()}
@@ -107,6 +188,53 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (page: PageId) => vo
           </button>
         </div>
       </div>
+
+      {detectStage && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-4 py-3 text-xs text-cyan-200">
+          <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+          <span>{detectStage}</span>
+        </div>
+      )}
+
+      {detectResult && (
+        <div
+          role={detectResult.tone === 'error' ? 'alert' : 'status'}
+          className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+            detectResult.tone === 'alert'
+              ? 'border-red-500/45 bg-red-500/12 text-red-200'
+              : detectResult.tone === 'uncertain'
+                ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                : detectResult.tone === 'error'
+                  ? 'border-red-500/40 bg-red-500/10 text-red-200'
+                  : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            {detectResult.tone === 'alert' ? (
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            ) : detectResult.tone === 'uncertain' ? (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            ) : detectResult.tone === 'error' ? (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            ) : (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            )}
+            <div>
+              <div className="font-semibold">{detectResult.title}</div>
+              <div className="mt-0.5 opacity-90">{detectResult.detail}</div>
+            </div>
+          </div>
+          {onNavigate && detectResult.tone === 'alert' && (
+            <button
+              type="button"
+              onClick={() => onNavigate('alerts')}
+              className="shrink-0 rounded-lg border border-red-400/40 px-2.5 py-1 text-[11px] font-medium hover:bg-red-500/20"
+            >
+              View Alerts
+            </button>
+          )}
+        </div>
+      )}
 
       {modelMissing && (
         <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
