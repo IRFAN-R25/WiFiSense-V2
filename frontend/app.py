@@ -54,12 +54,18 @@ def _render_overview(client: WiFiSenseAPIClient, role: str) -> None:
     col2.metric("Receiver Status", "CONNECTED" if rx["connected"] else "PENDING")
     col3, col4 = st.columns(2)
     col3.metric("Current Activity", ov["current_activity"])
-    col4.metric("Active Stage 1 Rule", ov["stage1_rule"])
+    col4.metric("Active Detection Mode", ov["stage1_rule"])
 
-    st.info(
-        f"**Model (`{_esc(model['version'])}`):** {_esc(model['honesty_label'])}  \n"
-        f"**Stage 1 Rule Note:** `{_esc(ov['stage1_rule'])}` — {_esc(ov['stage1_rule_note'])}"
-    )
+    if model["version"] == "none":
+        st.warning(
+            "**No trained model loaded (`model.joblib` missing or unverified).** "
+            f"Running safely in `{_esc(ov['stage1_rule'])}` fallback mode — {_esc(ov['stage1_rule_note'])}"
+        )
+    else:
+        st.info(
+            f"**Model (`{_esc(model['version'])}`):** {_esc(model['honesty_label'])}  \n"
+            f"**Active Detection Mode:** `{_esc(ov['stage1_rule'])}` — {_esc(ov['stage1_rule_note'])}"
+        )
 
     c1, c2 = st.columns(2)
     c1.metric("REAL Alerts", stats["real_alerts"])
@@ -90,7 +96,8 @@ def _render_overview(client: WiFiSenseAPIClient, role: str) -> None:
         st.write("no data")
     else:
         ev = ov["latest_event"]
-        badge = f"[REPLAY: {_esc(ev['source_type'])}] " if ev.get("is_replay") else ""
+        is_rep = bool(ev.get("is_replay")) or ev.get("source_type") != "REAL"
+        badge = f"[REPLAY: {_esc(ev['source_type'])}] " if is_rep else "[LIVE REAL] "
         st.write(
             f"**{badge}{_esc(ev['alert_text'])}** (`{_esc(ev['created_at_utc'])}`, "
             f"review: `{_esc(ev['review_status'])}`)"
@@ -136,7 +143,8 @@ def _render_live(client: WiFiSenseAPIClient, role: str) -> None:
         st.info("no data — run a replay or connect live hardware to inspect signals.")
         return
 
-    badge = f"REPLAY ({_esc(snap['source_type'])})" if snap["is_replay"] else "REAL"
+    is_rep_snap = bool(snap["is_replay"]) or snap["source_type"] != "REAL"
+    badge = f"REPLAY ({_esc(snap['source_type'])})" if is_rep_snap else "LIVE REAL"
     st.subheader(f"[{badge}] Session `{_esc(snap['session_id'])}`")
     st.caption(
         f"Model: `{_esc(snap['model_version'])}` — **{_esc(snap['model_label'])}** | "
@@ -354,6 +362,11 @@ def _render_models(client: WiFiSenseAPIClient, role: str) -> None:
         f"**Active Version:** `{_esc(data['active_version'])}` | "
         f"**Previous Version:** `{_esc(data.get('previous_version') or 'no data')}`"
     )
+    if data["active_version"] == "none":
+        st.warning(
+            "No SHA-256 verified model bundle (`model.joblib`) is currently loaded. "
+            "Inference falls back to `signal_only` Stage 1 detection until verified bundles are present."
+        )
     models = data["models"]
     if not models:
         st.write("no data")

@@ -13,6 +13,7 @@ import numpy as np
 import yaml
 
 from backend.acquisition.recorder import AcquisitionSessionRunner
+from backend.acquisition.validator import CSIStreamValidator
 from backend.alerts.manager import AlertManager, ReviewStatus
 from backend.database.repository import DatabaseRepository, utc_now_iso
 from backend.features.config import FeatureConfig
@@ -201,9 +202,14 @@ class PipelineService:
         environment_id: Optional[str] = None,
         data_path: Optional[str] = None,
         actor: str = "operator",
+        is_replay: bool = True,
+        validation_passed: bool = True,
     ) -> dict[str, Any]:
-        """Run full acquisition -> preprocessing -> features -> model -> Stage 1/2 -> alerts -> DB."""
-        is_replay = source_type != DataSourceType.REAL
+        """Run full acquisition -> preprocessing -> features -> model -> Stage 1/2 -> alerts -> DB.
+
+        `is_replay` is strictly separated from `source_type` so that replaying a `REAL`
+        recording from disk is never misclassified as a live hardware detection.
+        """
         preproc = CSIPreprocessor(self.pre_cfg)
         extractor = CSIFeatureExtractor(self.feat_cfg)
 
@@ -227,7 +233,7 @@ class PipelineService:
             receiver_placement="replay_offline" if is_replay else "desk",
             data_path=data_path,
             frame_count=len(frames),
-            validation_passed=True,
+            validation_passed=validation_passed,
             is_replay=is_replay,
             started_at_utc=frames[0].timestamp_utc.isoformat(),
             ended_at_utc=frames[-1].timestamp_utc.isoformat(),
@@ -257,13 +263,18 @@ class PipelineService:
         alerts_raised: list[dict[str, Any]] = []
         active_rule = s1.resolve_active_rule(avail_classes)
 
-        for idx, row in feat_df.iterrows():
-            win = sess.windows[idx]
+        window_map = {w.window_id: w for w in sess.windows}
+
+        for pos, (_, row) in enumerate(feat_df.iterrows()):
+            win_id = str(row["window_id"])
+            win = window_map.get(win_id)
+            if win is None:
+                raise ValueError(f"Feature row references unknown window_id: {win_id!r}")
             s1_in = Stage1Input(
                 window_id=win.window_id,
                 timestamp_utc=win.end_time_utc,
-                predicted_class=pred_classes[idx],
-                calibrated_confidence=pred_confs[idx],
+                predicted_class=pred_classes[pos],
+                calibrated_confidence=pred_confs[pos],
                 available_classes=avail_classes,
                 quality_score=float(row["quality_score"]),
                 insufficient_quality=bool(row["insufficient_quality"]),
@@ -348,6 +359,23 @@ class PipelineService:
 
             decisions_out.append(dec.model_dump(mode="json"))
 
+        # Resolve any in-flight Stage 1 candidate as UNCERTAIN when the recording ends
+        pending_resolved_at_end: Optional[dict[str, Any]] = None
+        end_s2 = s2.handle_disconnect()
+        if end_s2 is not None:
+            self.repo.save_verification(
+                session_id=session_id,
+                candidate_window_id=end_s2.candidate_window_id,
+                timestamp_utc=end_s2.resolved_at_utc.isoformat(),
+                stage1_rule=active_rule,
+                stage1_status="CANDIDATE",
+                stage2_status=end_s2.status,
+                evidence=end_s2.evidence,
+                detection_delay_seconds=end_s2.detection_delay_seconds,
+                is_replay=is_replay,
+            )
+            pending_resolved_at_end = end_s2.model_dump(mode="json")
+
         # Keep bounded UI trace (<= 600 points) for the Live page Plotly view
         stride = max(1, len(sess.timestamps_utc) // 600)
         t0 = sess.timestamps_utc[0]
@@ -373,6 +401,7 @@ class PipelineService:
             ],
             "decisions": decisions_out,
             "alerts_raised": alerts_raised,
+            "pending_resolved_at_end": pending_resolved_at_end,
             "extraction_ms_per_window": ext_report.ms_per_window,
         }
         self.latest_live_snapshot = live_snap
@@ -413,6 +442,8 @@ class PipelineService:
             environment_id="sim_room_01",
             data_path=str(out_path),
             actor=actor,
+            is_replay=True,
+            validation_passed=True,
         )
 
     def replay_file(
@@ -434,6 +465,12 @@ class PipelineService:
             frames = list(adapter.iter_frames(max_frames=max_frames))
         if not frames:
             raise ValueError(f"No valid CSI frames loaded from {path}.")
+        report = CSIStreamValidator().validate_recording(frames)
+        if not report.passed:
+            issue_codes = sorted({i.code for i in report.issues if i.severity == "error"})
+            raise ValueError(
+                f"Replay file {path.name} failed CSI validation: {', '.join(issue_codes) or 'insufficient valid frames'}."
+            )
         resolved_source = frames[0].source_type
         sess_id = f"replay_{path.stem}_{uuid.uuid4().hex[:6]}"
         return self.run_replay_pipeline(
@@ -444,6 +481,8 @@ class PipelineService:
             device_id="playback_rx_01",
             data_path=str(path),
             actor=actor,
+            is_replay=True,
+            validation_passed=report.passed,
         )
 
     def list_datasets(self) -> list[dict[str, Any]]:
@@ -496,7 +535,7 @@ class PipelineService:
         dest = uploads_dir / generated_name
         dest.write_bytes(content)
 
-        # Content validation: verify file actually parses as valid CSI frames.
+        # Content validation: validate the ENTIRE uploaded recording (not just first 10 frames).
         try:
             adapter = FilePlaybackAdapter(
                 file_path=dest,
@@ -505,9 +544,15 @@ class PipelineService:
                 strict=True,
             )
             with adapter:
-                sample_frames = list(adapter.iter_frames(max_frames=10))
-            if not sample_frames or any(not f.amplitudes for f in sample_frames):
+                all_frames = list(adapter.iter_frames())
+            if not all_frames:
                 raise ValueError("Uploaded file contains no valid CSI frames.")
+            report = CSIStreamValidator(min_valid_frames=1).validate_recording(all_frames)
+            if not report.passed:
+                err_codes = sorted({i.code for i in report.issues if i.severity == "error"})
+                raise ValueError(
+                    f"Full recording validation failed ({', '.join(err_codes) or 'insufficient valid frames'})."
+                )
         except Exception as exc:  # noqa: BLE001
             dest.unlink(missing_ok=True)
             raise ValueError(f"Uploaded content failed CSI validation: {exc}") from exc
@@ -519,7 +564,8 @@ class PipelineService:
             details={
                 "source_type": source_type.value,
                 "size_bytes": len(content),
-                "sample_frames_checked": len(sample_frames),
+                "frames_validated": len(all_frames),
+                "validation_passed": report.passed,
             },
         )
         return {
@@ -527,7 +573,8 @@ class PipelineService:
             "path": str(dest),
             "source_type": source_type.value,
             "size_bytes": len(content),
-            "frames_validated": len(sample_frames),
+            "frames_validated": len(all_frames),
+            "validation_passed": report.passed,
         }
 
     def purge_retention(self, retention_days: Optional[int] = None, dry_run: bool = True, actor: str = "admin") -> dict[str, Any]:

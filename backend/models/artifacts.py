@@ -69,12 +69,12 @@ def save_model_bundle(
     }
     joblib.dump(payload, model_path)
 
-    # 2. Save structured JSON artifacts
+    # 2. Save structured JSON artifacts with normalized LF newlines for cross-platform SHA-256 portability
     (out_dir / "preprocessing_config.json").write_text(
-        preproc_config.model_dump_json(indent=2), encoding="utf-8"
+        preproc_config.model_dump_json(indent=2), encoding="utf-8", newline="\n"
     )
     (out_dir / "feature_config.json").write_text(
-        feature_config.model_dump_json(indent=2), encoding="utf-8"
+        feature_config.model_dump_json(indent=2), encoding="utf-8", newline="\n"
     )
     (out_dir / "selected_features.json").write_text(
         json.dumps(
@@ -85,6 +85,7 @@ def save_model_bundle(
             indent=2,
         ),
         encoding="utf-8",
+        newline="\n",
     )
     (out_dir / "thresholds.json").write_text(
         json.dumps(
@@ -95,9 +96,10 @@ def save_model_bundle(
             indent=2,
         ),
         encoding="utf-8",
+        newline="\n",
     )
     (out_dir / "split_manifest.json").write_text(
-        split_manifest.model_dump_json(indent=2), encoding="utf-8"
+        split_manifest.model_dump_json(indent=2), encoding="utf-8", newline="\n"
     )
 
     training_meta = {
@@ -120,15 +122,15 @@ def save_model_bundle(
         },
     }
     (out_dir / "training_metadata.json").write_text(
-        json.dumps(training_meta, indent=2), encoding="utf-8"
+        json.dumps(training_meta, indent=2), encoding="utf-8", newline="\n"
     )
 
     if comparison_report is not None:
         (out_dir / "evaluation_report.json").write_text(
-            comparison_report.model_dump_json(indent=2), encoding="utf-8"
+            comparison_report.model_dump_json(indent=2), encoding="utf-8", newline="\n"
         )
         (out_dir / "evaluation_report.md").write_text(
-            render_evaluation_markdown(comparison_report), encoding="utf-8"
+            render_evaluation_markdown(comparison_report), encoding="utf-8", newline="\n"
         )
 
     # 3. Record SHA-256 hashes of every artifact file in manifest.json
@@ -144,7 +146,7 @@ def save_model_bundle(
         "files": hashes,
     }
     (out_dir / "manifest.json").write_text(
-        json.dumps(manifest_data, indent=2), encoding="utf-8"
+        json.dumps(manifest_data, indent=2), encoding="utf-8", newline="\n"
     )
     return out_dir
 
@@ -174,7 +176,11 @@ def verify_bundle_hashes(bundle_dir: str | Path) -> dict[str, str]:
         raise ArtifactIntegrityError("manifest.json does not cover model.joblib.")
 
     for rel_name, expected_hash in expected_files.items():
-        fpath = bdir / rel_name
+        if not rel_name or ".." in rel_name or "/" in rel_name or "\\" in rel_name:
+            raise ArtifactIntegrityError(f"Unsafe artifact filename in manifest: {rel_name!r}")
+        fpath = (bdir / rel_name).resolve()
+        if bdir.resolve() not in fpath.parents:
+            raise ArtifactIntegrityError(f"Artifact path escapes bundle directory: {rel_name!r}")
         if not fpath.exists():
             raise ArtifactIntegrityError(f"Missing artifact file listed in manifest: {rel_name}")
         actual_hash = compute_sha256(fpath)

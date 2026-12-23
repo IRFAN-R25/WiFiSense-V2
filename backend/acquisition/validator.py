@@ -260,12 +260,23 @@ class CSIStreamValidator:
             else None
         )
 
+        has_fatal_issue = any(
+            i.code
+            in {
+                "mixed_source_types",
+                "non_monotonic_timestamp",
+                "length_mismatch",
+                "empty_recording",
+                "subcarrier_count_mismatch",
+            }
+            for i in issues
+        )
         passed = (
             len(source_types) == 1
             and valid_frames >= self.min_valid_frames
             and invalid_ratio <= self.max_invalid_ratio
             and loss_ratio <= self.max_packet_loss_ratio
-            and not any(i.code == "non_monotonic_timestamp" for i in issues)
+            and not has_fatal_issue
         )
 
         return ValidationReport(
