@@ -89,6 +89,35 @@ class PostFallStatus(BaseModel):
     note: str = POST_FALL_DISCLAIMER
 
 
+def _resolve_movement_threshold(
+    window_records: Sequence[dict[str, Any]],
+    fallback_threshold: float,
+    adaptive: bool,
+    uniform_activity_floor: float = 0.11,
+) -> float:
+    """Compute a data-driven movement vs. inactivity threshold without hardcoded timestamps.
+
+    When a recording contains both quiet and active segments (`p80 >= 1.35 * p20`), place
+    the threshold just above the quiet baseline (`min(fallback_threshold, p20 * 1.35)`).
+    When a recording is relatively uniform, distinguish sustained walking from stillness
+    using `min(fallback_threshold, uniform_activity_floor)`.
+    """
+    if not adaptive:
+        return fallback_threshold
+    valid_mads = sorted(
+        float(r.get("mean_abs_diff", 0.0))
+        for r in window_records
+        if not bool(r.get("insufficient_quality", False))
+    )
+    if len(valid_mads) < 4:
+        return fallback_threshold
+    p20 = valid_mads[int(0.20 * (len(valid_mads) - 1))]
+    p80 = valid_mads[int(0.80 * (len(valid_mads) - 1))]
+    if p20 > 1e-6 and (p80 / p20) >= 1.35:
+        return min(fallback_threshold, max(p20 * 1.35, p20 + 0.015))
+    return min(fallback_threshold, uniform_activity_floor)
+
+
 def build_activity_timeline(
     *,
     window_records: Sequence[dict[str, Any]],
@@ -99,6 +128,7 @@ def build_activity_timeline(
     verified_fall_timestamps: Sequence[datetime],
     inactivity_threshold: float,
     stride_seconds: float = 0.5,
+    adaptive_movement: bool = True,
 ) -> tuple[list[ActivityTimelineEntry], PostFallStatus]:
     """Build a deterministic, honest timestamped activity timeline and post-fall summary.
 
@@ -118,6 +148,11 @@ def build_activity_timeline(
         return [], PostFallStatus()
 
     entries: list[ActivityTimelineEntry] = []
+    movement_thr = _resolve_movement_threshold(
+        window_records=window_records,
+        fallback_threshold=inactivity_threshold,
+        adaptive=adaptive_movement,
+    )
     fall_seen = False
     fall_ts: Optional[datetime] = None
     fall_elapsed: Optional[float] = None
@@ -142,8 +177,8 @@ def build_activity_timeline(
             fall_ref_ts is not None and not fall_seen and ts >= fall_ref_ts
         )
 
-        # Determine coarse motion level strictly from existing Stage 2 threshold
-        is_low_motion = mad <= inactivity_threshold
+        # Determine coarse motion level strictly from resolved movement threshold
+        is_low_motion = mad <= movement_thr
 
         if is_fall_win and not fall_seen:
             fall_seen = True

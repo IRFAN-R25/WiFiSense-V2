@@ -201,3 +201,67 @@ def test_incomplete_and_invalid_recordings_do_not_report_false_post_fall_state(t
     bad_path.write_text("\n".join(f.model_dump_json() for f in bad_frames), encoding="utf-8")
     with pytest.raises(ValueError, match="failed CSI validation"):
         svc.replay_file(bad_path, source_type=DataSourceType.SIMULATED)
+
+
+def test_independent_uniform_walking_and_inactivity_fixtures() -> None:
+    # Uniform walking (mean_abs_diff ~ 0.130-0.138) must be classified as movement
+    t0, walk_recs = _make_window_records(
+        [("unknown", 0.130 + (i % 4) * 0.002, 0.95, False) for i in range(12)]
+    )
+    walk_entries, walk_pf = build_activity_timeline(
+        window_records=walk_recs,
+        t0_utc=t0,
+        active_stage1_rule="signal_only",
+        compatible_classifier=False,
+        verified_fall_window_ids=set(),
+        verified_fall_timestamps=[],
+        inactivity_threshold=0.25,
+    )
+    assert all(e.state == "movement" for e in walk_entries)
+    assert walk_pf.status == "none"
+
+    # Uniform stillness (mean_abs_diff ~ 0.078-0.085) must be classified as inactivity
+    t1, still_recs = _make_window_records(
+        [("unknown", 0.078 + (i % 4) * 0.002, 0.95, False) for i in range(12)]
+    )
+    still_entries, still_pf = build_activity_timeline(
+        window_records=still_recs,
+        t0_utc=t1,
+        active_stage1_rule="signal_only",
+        compatible_classifier=False,
+        verified_fall_window_ids=set(),
+        verified_fall_timestamps=[],
+        inactivity_threshold=0.25,
+    )
+    assert all(e.state == "inactivity" for e in still_entries)
+    assert still_pf.status == "none"
+
+
+def test_fall_then_walking_continuous_stream_detects_resumed_movement(tmp_path: Path) -> None:
+    svc = PipelineService(
+        db_path=tmp_path / "ftw.db",
+        models_dir=tmp_path / "models",
+        datasets_dir=tmp_path / "datasets",
+        evaluation_dir=tmp_path / "eval",
+    )
+    frames, _ = generate_continuous_stream(seed=101, duration_seconds=45.0, sample_rate_hz=100.0)
+    snap = svc.run_replay_pipeline(
+        frames=frames,
+        session_id="ftw_regression",
+        source_type=DataSourceType.SIMULATED,
+        source_name="continuous_ablation_sim",
+        device_id="sim_rx_01",
+        is_replay=True,
+        validation_passed=True,
+    )
+    tl = snap["activity_timeline"]
+    pf = snap["post_fall_status"]
+    pre_states = [e["state"] for e in tl if not e["is_post_fall"] and not e["is_suspected_fall"]]
+    assert "movement" in pre_states
+    assert "inactivity" in pre_states
+    assert pf["has_suspected_fall"] is True
+    assert pf["status"] == "movement_resumed_after_event"
+    assert pf["resumed_elapsed_s"] is not None
+    assert pf["inactivity_duration_s"] > 0.0
+    assert pf["alert_preserved"] is True
+    assert len(snap["alerts_raised"]) == 1
