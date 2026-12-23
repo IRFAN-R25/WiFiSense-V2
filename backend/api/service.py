@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -70,6 +71,7 @@ class PipelineService:
         self.active_model_version: str = "none"
         self.previous_model_version: Optional[str] = None
         self.latest_live_snapshot: Optional[dict[str, Any]] = None
+        self._model_lock = threading.RLock()
 
         self._bootstrap_reference_data()
         self._bootstrap_admin_from_env()
@@ -191,6 +193,38 @@ class PipelineService:
             "alert_stats": stats,
         }
 
+    def _check_model_compatibility(
+        self, frames: list[CSIFrame], feat_df: Any
+    ) -> tuple[bool, str]:
+        """Check whether the active model matches input feature schema and subcarrier profile."""
+        if self.active_model is None:
+            return False, "No trained model loaded; using signal_only Stage 1 fallback."
+        required_cols = list(self.active_model.feature_pipeline.report.kept_features)
+        missing_cols = [c for c in required_cols if c not in feat_df.columns]
+        if missing_cols:
+            return (
+                False,
+                f"Incompatible feature schema (missing {len(missing_cols)} required features); "
+                "using signal_only Stage 1 fallback.",
+            )
+        # Enforce hardware subcarrier profile compatibility when model metadata declares it
+        sub_count = len(frames[0].amplitudes) if frames and frames[0].amplitudes else None
+        if sub_count is not None:
+            ver = self.active_model_version
+            if "zenodo7791532" in ver and sub_count not in (30,):
+                return (
+                    False,
+                    f"Incompatible subcarrier count for {ver} (expected 30-subchannel Zenodo format, "
+                    f"got {sub_count}); using signal_only Stage 1 fallback.",
+                )
+            if "wifall" in ver and sub_count not in (52,):
+                return (
+                    False,
+                    f"Incompatible subcarrier count for {ver} (expected 52-subcarrier WiFall ESP32-S3 format, "
+                    f"got {sub_count}); using signal_only Stage 1 fallback.",
+                )
+        return True, MODEL_VERIFICATION_LABEL
+
     def run_replay_pipeline(
         self,
         frames: list[CSIFrame],
@@ -239,20 +273,26 @@ class PipelineService:
             ended_at_utc=frames[-1].timestamp_utc.isoformat(),
         )
 
-        # Run classifier only if active_model exists and feature pipeline width/names are compatible
+        # Run classifier only if active_model exists AND passes schema + subcarrier compatibility checks
         pred_classes = ["unknown"] * len(feat_df)
         pred_confs = [0.0] * len(feat_df)
         avail_classes: list[str] = []
         classifier_note = "Signal-only mode (no fall_like class in active model)"
-        if self.active_model is not None:
+        with self._model_lock:
+            active_model = self.active_model
+            active_version = self.active_model_version
+            compatible, compat_note = self._check_model_compatibility(frames, feat_df)
+        if active_model is not None and compatible:
             try:
-                preds, _, _, _ = self.active_model.predict_dataframe(feat_df)
+                preds, _, _, _ = active_model.predict_dataframe(feat_df)
                 pred_classes = [p.predicted_label for p in preds]
                 pred_confs = [p.max_confidence for p in preds]
-                avail_classes = self.active_model.classes
-                classifier_note = MODEL_VERIFICATION_LABEL
+                avail_classes = active_model.classes
+                classifier_note = compat_note
             except Exception as exc:  # noqa: BLE001
                 classifier_note = f"Classifier skipped ({exc}); using signal_only Stage 1."
+        elif active_model is not None and not compatible:
+            classifier_note = compat_note
 
         s1 = Stage1CandidateDetector(self.ver_cfg.stage1)
         s2 = Stage2Verifier(self.ver_cfg.stage2)
@@ -655,62 +695,64 @@ class PipelineService:
 
     def switch_model(self, version: str, actor: str = "admin") -> dict[str, Any]:
         """Verify SHA-256 hashes before switching; roll back automatically on failure."""
-        models = {m["version"]: m for m in self.repo.list_model_versions()}
-        if version not in models:
-            raise KeyError(f"Unknown model version: {version}")
-        bundle_path = models[version]["bundle_path"]
-        prev_model = self.active_model
-        prev_version = self.active_model_version
-        try:
-            loaded = load_verified_bundle(bundle_path)
-            self.repo.set_active_model(version, actor=actor)
-            self.previous_model_version = prev_version if prev_version != "none" else None
-            self.active_model = loaded
-            self.active_model_version = version
-        except Exception as exc:
-            self.active_model = prev_model
-            self.active_model_version = prev_version
-            self.repo.add_log(
-                "model_switch_rolled_back",
-                actor=actor,
-                level="ERROR",
-                target=version,
-                details={"reason": str(exc), "restored_version": prev_version},
-            )
-            raise ValueError(f"Model switch failed verification; rolled back to {prev_version}.") from exc
+        with self._model_lock:
+            models = {m["version"]: m for m in self.repo.list_model_versions()}
+            if version not in models:
+                raise KeyError(f"Unknown model version: {version}")
+            bundle_path = models[version]["bundle_path"]
+            prev_model = self.active_model
+            prev_version = self.active_model_version
+            try:
+                loaded = load_verified_bundle(bundle_path)
+                self.repo.set_active_model(version, actor=actor)
+                self.previous_model_version = prev_version if prev_version != "none" else None
+                self.active_model = loaded
+                self.active_model_version = version
+            except Exception as exc:
+                self.active_model = prev_model
+                self.active_model_version = prev_version
+                self.repo.add_log(
+                    "model_switch_rolled_back",
+                    actor=actor,
+                    level="ERROR",
+                    target=version,
+                    details={"reason": str(exc), "restored_version": prev_version},
+                )
+                raise ValueError(f"Model switch failed verification; rolled back to {prev_version}.") from exc
 
-        return {
-            "active_version": version,
-            "previous_version": self.previous_model_version,
-            "model_name": loaded.model_name,
-            "honesty_label": MODEL_VERIFICATION_LABEL,
-            "sha256_verified": True,
-        }
+            return {
+                "active_version": version,
+                "previous_version": self.previous_model_version,
+                "model_name": loaded.model_name,
+                "honesty_label": MODEL_VERIFICATION_LABEL,
+                "sha256_verified": True,
+            }
 
     def rollback_model(self, actor: str = "admin") -> dict[str, Any]:
         """Roll back to the previous verified model version."""
-        target = self.previous_model_version or self.repo.get_previous_model_version()
-        if not target:
-            raise ValueError("No previous model version recorded to roll back to.")
-        models = {m["version"]: m for m in self.repo.list_model_versions()}
-        if target not in models:
-            raise KeyError(f"Previous model version not found: {target}")
-        loaded = load_verified_bundle(models[target]["bundle_path"])
-        current = self.active_model_version
-        self.repo.set_active_model(target, actor=actor)
-        self.active_model = loaded
-        self.active_model_version = target
-        self.previous_model_version = current if current != "none" else None
-        self.repo.add_log(
-            "model_rollback",
-            actor=actor,
-            target=target,
-            details={"rolled_back_from": current},
-        )
-        return {
-            "active_version": target,
-            "rolled_back_from": current,
-            "model_name": loaded.model_name,
-            "honesty_label": MODEL_VERIFICATION_LABEL,
-            "sha256_verified": True,
-        }
+        with self._model_lock:
+            target = self.previous_model_version or self.repo.get_previous_model_version()
+            if not target:
+                raise ValueError("No previous model version recorded to roll back to.")
+            models = {m["version"]: m for m in self.repo.list_model_versions()}
+            if target not in models:
+                raise KeyError(f"Previous model version not found: {target}")
+            loaded = load_verified_bundle(models[target]["bundle_path"])
+            current = self.active_model_version
+            self.repo.set_active_model(target, actor=actor)
+            self.active_model = loaded
+            self.active_model_version = target
+            self.previous_model_version = current if current != "none" else None
+            self.repo.add_log(
+                "model_rollback",
+                actor=actor,
+                target=target,
+                details={"rolled_back_from": current},
+            )
+            return {
+                "active_version": target,
+                "rolled_back_from": current,
+                "model_name": loaded.model_name,
+                "honesty_label": MODEL_VERIFICATION_LABEL,
+                "sha256_verified": True,
+            }
