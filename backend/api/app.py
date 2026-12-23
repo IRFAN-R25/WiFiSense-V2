@@ -34,7 +34,7 @@ class ReplayRequest(BaseModel):
     source_type: Optional[str] = None
     seed: int = 101
     duration_seconds: float = Field(default=45.0, ge=5.0, le=300.0)
-    max_frames: int = Field(default=3600, ge=10, le=20000)
+    max_frames: Optional[int] = Field(default=None, ge=10)
 
 
 class AcknowledgeRequest(BaseModel):

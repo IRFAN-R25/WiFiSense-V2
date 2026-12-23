@@ -31,6 +31,7 @@ from backend.models.baseline import TrainedBaselineModel
 from backend.preprocessing.config import PreprocessingConfig
 from backend.preprocessing.pipeline import CSIPreprocessor
 from backend.verification.ablation import generate_continuous_stream
+from backend.verification.activity_timeline import build_activity_timeline
 from backend.verification.config import AlertConfig, VerificationConfig
 from backend.verification.decision import CONFIDENCE_DISCLAIMER, DecisionEngine
 from backend.verification.stage1 import Stage1CandidateDetector, Stage1Input
@@ -330,7 +331,11 @@ class PipelineService:
 
         decisions_out: list[dict[str, Any]] = []
         alerts_raised: list[dict[str, Any]] = []
+        window_records: list[dict[str, Any]] = []
+        verified_fall_window_ids: set[str] = set()
+        verified_fall_timestamps: list[datetime] = []
         active_rule = s1.resolve_active_rule(avail_classes)
+        compatible_clf = bool(active_model is not None and compatible)
 
         window_map = {w.window_id: w for w in sess.windows}
 
@@ -425,7 +430,20 @@ class PipelineService:
                         external_notification_status=al.external_notification_status.value,
                     )
                     alerts_raised.append(al.model_dump(mode="json"))
+                    verified_fall_window_ids.add(s2_res.candidate_window_id)
+                    verified_fall_timestamps.append(s2_res.resolved_at_utc)
 
+            window_records.append(
+                {
+                    "window_id": win.window_id,
+                    "timestamp_utc": win.end_time_utc,
+                    "predicted_class": pred_classes[pos],
+                    "confidence_score": pred_confs[pos],
+                    "mean_abs_diff": s1_in.mean_abs_diff,
+                    "quality_score": s1_in.quality_score,
+                    "insufficient_quality": s1_in.insufficient_quality,
+                }
+            )
             decisions_out.append(dec.model_dump(mode="json"))
 
         # Resolve any in-flight Stage 1 candidate as UNCERTAIN when the recording ends
@@ -445,14 +463,26 @@ class PipelineService:
             )
             pending_resolved_at_end = end_s2.model_dump(mode="json")
 
-        # Keep bounded UI trace (<= 600 points) for the Live page Plotly view
+        # Keep bounded UI trace (<= 600 points) for the Live page Plotly/Recharts view
         stride = max(1, len(sess.timestamps_utc) // 600)
         t0 = sess.timestamps_utc[0]
+        activity_timeline, post_fall_status = build_activity_timeline(
+            window_records=window_records,
+            t0_utc=t0,
+            active_stage1_rule=active_rule,
+            compatible_classifier=compatible_clf,
+            verified_fall_window_ids=verified_fall_window_ids,
+            verified_fall_timestamps=verified_fall_timestamps,
+            inactivity_threshold=self.ver_cfg.stage2.max_post_event_activity,
+            stride_seconds=self.pre_cfg.stride_seconds,
+        )
         live_snap = {
             "session_id": session_id,
             "source_type": source_type.value,
             "source_name": source_name,
             "is_replay": is_replay,
+            "frames_total": len(frames),
+            "truncated": False,
             "model_version": self.active_model_version,
             "model_label": MODEL_VERIFICATION_LABEL,
             "classifier_note": classifier_note,
@@ -471,6 +501,8 @@ class PipelineService:
             "decisions": decisions_out,
             "alerts_raised": alerts_raised,
             "pending_resolved_at_end": pending_resolved_at_end,
+            "activity_timeline": [e.model_dump(mode="json") for e in activity_timeline],
+            "post_fall_status": post_fall_status.model_dump(mode="json"),
             "extraction_ms_per_window": ext_report.ms_per_window,
         }
         self.latest_live_snapshot = live_snap
@@ -519,10 +551,10 @@ class PipelineService:
         self,
         file_path: str | Path,
         source_type: Optional[DataSourceType] = None,
-        max_frames: int = 3600,
+        max_frames: Optional[int] = None,
         actor: str = "operator",
     ) -> dict[str, Any]:
-        """Replay a recording from disk through the full FastAPI pipeline."""
+        """Replay a complete recording from disk without silently truncating frames."""
         path = Path(file_path)
         adapter = FilePlaybackAdapter(
             file_path=path,

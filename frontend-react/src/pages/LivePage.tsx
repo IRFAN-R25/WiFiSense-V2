@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { RuleBadge, SourceBadge } from '../components/Badges'
 import { SignalChart } from '../components/SignalChart'
 import { VerificationStateMachine } from '../components/VerificationStateMachine'
+import { ActivityTimeline } from '../components/ActivityTimeline'
 import type { DataSourceType, DatasetFile, LiveSnapshot } from '../types/api'
 
 export function LivePage() {
@@ -225,6 +226,8 @@ export function LivePage() {
       </div>
 
       <VerificationStateMachine snapshot={snapshot} />
+
+      <ActivityTimeline snapshot={snapshot} />
 
       {/* Explicit explanation for short clips vs Stage 2 verification */}
       {snapshot && snapshot.decisions.length > 0 && snapshot.decisions.length <= 5 && snapshot.alerts_raised.length === 0 && (

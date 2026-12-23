@@ -15,6 +15,7 @@ import { api } from '../lib/api'
 import { ReviewStatusBadge, RuleBadge, SourceBadge } from '../components/Badges'
 import { SignalChart } from '../components/SignalChart'
 import { VerificationStateMachine } from '../components/VerificationStateMachine'
+import { ActivityTimeline } from '../components/ActivityTimeline'
 import type { PageId } from '../components/AppShell'
 import type { DataSourceType, LiveSnapshot, OverviewResponse } from '../types/api'
 
@@ -321,6 +322,9 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (page: PageId) => vo
 
       {/* Two-stage verification state machine */}
       <VerificationStateMachine snapshot={snapshot} />
+
+      {/* Post-fall movement status & timestamped activity timeline */}
+      <ActivityTimeline snapshot={snapshot} />
 
       {/* Bottom cards: Latest Event + Hardware Details */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { SourceBadge, RuleBadge } from '../components/Badges'
 import { VerificationStateMachine } from '../components/VerificationStateMachine'
+import { ActivityTimeline } from '../components/ActivityTimeline'
 import { App } from '../App'
 import type { LiveSnapshot } from '../types/api'
 
@@ -97,5 +98,90 @@ describe('WiFiSense V2 React UI', () => {
 
     rerender(<VerificationStateMachine snapshot={snap} />)
     expect(screen.getAllByText('Suspected fall: human check required').length).toBeGreaterThan(0)
+  })
+
+  it('renders Post-Fall Movement Status and ActivityTimeline without clearing alert', () => {
+    const snap = {
+      session_id: 'pf_1',
+      source_type: 'SIMULATED',
+      source_name: 'sim',
+      is_replay: true,
+      frames_total: 4500,
+      truncated: false,
+      model_version: 'none',
+      model_label: 'test',
+      classifier_note: 'test',
+      active_stage1_rule: 'signal_only',
+      stage1_rule_note: 'test',
+      confidence_disclaimer: 'test',
+      timestamps_s: [0, 1, 2],
+      raw_sub0: [1, 2, 1],
+      proc_sub0: [1, 2, 1],
+      decisions: [],
+      alerts_raised: [],
+      extraction_ms_per_window: 1,
+      activity_timeline: [
+        {
+          window_id: 'w0',
+          timestamp_utc: '2026-02-01T00:00:00Z',
+          elapsed_s: 0.0,
+          state: 'suspected_fall',
+          display_label: 'Suspected fall: human check required',
+          source_mode: 'signal_only',
+          mean_abs_diff: 0.7,
+          quality_score: 0.95,
+          confidence_score: 0.0,
+          is_suspected_fall: true,
+          is_post_fall: false,
+        },
+        {
+          window_id: 'w1',
+          timestamp_utc: '2026-02-01T00:00:01Z',
+          elapsed_s: 1.0,
+          state: 'post_fall_inactivity',
+          display_label: 'Post-fall inactivity',
+          source_mode: 'signal_only',
+          mean_abs_diff: 0.1,
+          quality_score: 0.95,
+          confidence_score: 0.0,
+          is_suspected_fall: false,
+          is_post_fall: true,
+        },
+        {
+          window_id: 'w2',
+          timestamp_utc: '2026-02-01T00:00:02Z',
+          elapsed_s: 2.0,
+          state: 'resumed_movement',
+          display_label: 'Resumed movement',
+          source_mode: 'signal_only',
+          mean_abs_diff: 0.5,
+          quality_score: 0.95,
+          confidence_score: 0.0,
+          is_suspected_fall: false,
+          is_post_fall: true,
+        },
+      ],
+      post_fall_status: {
+        has_suspected_fall: true,
+        status: 'movement_resumed_after_event',
+        suspected_fall_at_utc: '2026-02-01T00:00:00Z',
+        suspected_fall_elapsed_s: 0.0,
+        resumed_at_utc: '2026-02-01T00:00:02Z',
+        resumed_elapsed_s: 2.0,
+        inactivity_duration_s: 0.5,
+        post_fall_windows: 2,
+        post_fall_movement_windows: 1,
+        post_fall_inactivity_windows: 1,
+        alert_preserved: true,
+        note: 'Post-fall movement status is informational only. It does not clear existing alerts or indicate medical condition or recovery.',
+      },
+    } as LiveSnapshot
+
+    render(<ActivityTimeline snapshot={snap} />)
+    expect(screen.getByText('Movement resumed after event')).toBeInTheDocument()
+    expect(screen.getByText(/Alert Preserved:/i)).toBeInTheDocument()
+    expect(screen.getByText('4500 (full)')).toBeInTheDocument()
+    expect(screen.getByText('Post-fall inactivity')).toBeInTheDocument()
+    expect(screen.getByText('Resumed movement')).toBeInTheDocument()
   })
 })

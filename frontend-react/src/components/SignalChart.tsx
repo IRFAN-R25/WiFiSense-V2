@@ -3,6 +3,8 @@ import {
   Legend,
   Line,
   LineChart,
+  ReferenceArea,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -25,8 +27,8 @@ export function SignalChart({
       >
         <p className="text-sm font-medium text-slate-300">No CSI signal samples loaded yet</p>
         <p className="mt-1 max-w-sm text-xs text-slate-500">
-          Run a simulated replay or select a saved dataset file on the Live Monitoring page to
-          visualize raw vs. processed subcarrier #0 amplitudes.
+          Upload a CSV or run a simulated replay to visualize raw vs. processed subcarrier #0
+          amplitudes and event highlights.
         </p>
       </div>
     )
@@ -38,13 +40,20 @@ export function SignalChart({
     processed: snapshot.proc_sub0[i] ?? null,
   }))
 
+  const maxT = snapshot.timestamps_s[snapshot.timestamps_s.length - 1]
+  const pf = snapshot.post_fall_status
+  const fallX = pf?.has_suspected_fall ? pf.suspected_fall_elapsed_s : null
+  const resumedX = pf?.resumed_elapsed_s ?? null
+
   return (
     <div style={{ width: '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 10, right: 18, left: 0, bottom: 4 }}>
+        <LineChart data={data} margin={{ top: 14, right: 18, left: 0, bottom: 4 }}>
           <CartesianGrid stroke="#1E2E47" strokeDasharray="3 3" vertical={false} />
           <XAxis
             dataKey="t"
+            type="number"
+            domain={[0, 'dataMax']}
             stroke="#64748B"
             tick={{ fontSize: 11, fill: '#94A3B8' }}
             tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
@@ -61,6 +70,54 @@ export function SignalChart({
             labelFormatter={(v) => `Time: ${Number(v).toFixed(2)}s`}
           />
           <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '6px' }} />
+
+          {fallX !== null && resumedX !== null && resumedX > fallX && (
+            <ReferenceArea
+              x1={fallX}
+              x2={resumedX}
+              fill="#F59E0B"
+              fillOpacity={0.09}
+              ifOverflow="extendDomain"
+            />
+          )}
+          {resumedX !== null && maxT > resumedX && (
+            <ReferenceArea
+              x1={resumedX}
+              x2={maxT}
+              fill="#10B981"
+              fillOpacity={0.08}
+              ifOverflow="extendDomain"
+            />
+          )}
+          {fallX !== null && (
+            <ReferenceLine
+              x={fallX}
+              stroke="#EF4444"
+              strokeWidth={2}
+              strokeDasharray="4 4"
+              label={{
+                value: 'Suspected fall',
+                position: 'top',
+                fill: '#FCA5A5',
+                fontSize: 11,
+              }}
+            />
+          )}
+          {resumedX !== null && (
+            <ReferenceLine
+              x={resumedX}
+              stroke="#10B981"
+              strokeWidth={1.6}
+              strokeDasharray="4 4"
+              label={{
+                value: 'Resumed movement',
+                position: 'insideTopRight',
+                fill: '#6EE7B7',
+                fontSize: 10,
+              }}
+            />
+          )}
+
           <Line
             type="monotone"
             dataKey="raw"

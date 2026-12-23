@@ -88,11 +88,46 @@ export interface WindowDecision {
   [key: string]: unknown
 }
 
+export interface ActivityTimelineEntry {
+  window_id: string
+  timestamp_utc: string
+  elapsed_s: number
+  state: string
+  display_label: string
+  source_mode: 'classifier_assisted' | 'signal_only'
+  mean_abs_diff: number
+  quality_score: number
+  confidence_score: number
+  is_suspected_fall: boolean
+  is_post_fall: boolean
+}
+
+export interface PostFallStatus {
+  has_suspected_fall: boolean
+  status:
+    | 'none'
+    | 'inactivity_after_event'
+    | 'movement_resumed_after_event'
+    | 'insufficient_post_fall_data'
+  suspected_fall_at_utc: string | null
+  suspected_fall_elapsed_s: number | null
+  resumed_at_utc: string | null
+  resumed_elapsed_s: number | null
+  inactivity_duration_s: number
+  post_fall_windows: number
+  post_fall_movement_windows: number
+  post_fall_inactivity_windows: number
+  alert_preserved: boolean
+  note: string
+}
+
 export interface LiveSnapshot {
   session_id: string
   source_type: DataSourceType
   source_name: string
   is_replay: boolean
+  frames_total?: number
+  truncated?: boolean
   model_version: string
   model_label: string
   classifier_note: string
@@ -105,6 +140,8 @@ export interface LiveSnapshot {
   decisions: WindowDecision[]
   alerts_raised: AlertRecord[]
   pending_resolved_at_end?: Record<string, unknown> | null
+  activity_timeline?: ActivityTimelineEntry[]
+  post_fall_status?: PostFallStatus | null
   extraction_ms_per_window: number
 }
 

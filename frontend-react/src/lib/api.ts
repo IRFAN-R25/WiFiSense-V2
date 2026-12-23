@@ -83,13 +83,17 @@ export const api = {
     token: string,
     file_path: string,
     source_type: DataSourceType,
-    max_frames = 3600,
+    max_frames?: number,
   ) =>
     request<LiveSnapshot>(
       '/pipeline/replay',
       {
         method: 'POST',
-        body: JSON.stringify({ mode: 'file', file_path, source_type, max_frames }),
+        body: JSON.stringify(
+          max_frames != null
+            ? { mode: 'file', file_path, source_type, max_frames }
+            : { mode: 'file', file_path, source_type },
+        ),
       },
       token,
     ),
