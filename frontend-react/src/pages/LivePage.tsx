@@ -226,6 +226,18 @@ export function LivePage() {
 
       <VerificationStateMachine snapshot={snapshot} />
 
+      {/* Explicit explanation for short clips vs Stage 2 verification */}
+      {snapshot && snapshot.decisions.length > 0 && snapshot.decisions.length <= 5 && snapshot.alerts_raised.length === 0 && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <strong>Short Clip Notice (Classification vs. Stage 2 Alert):</strong> This recording
+          produced only <span className="font-mono">{snapshot.decisions.length}</span> sliding
+          window(s), which is shorter than Stage 2&rsquo;s 5-window temporal verification horizon
+          (~4.5 s). Available per-window model classification results are displayed in the table
+          below; no Stage 2 verified suspected-fall alert can be issued without sufficient
+          post-event follow windows.
+        </div>
+      )}
+
       {/* Recent Window Decisions */}
       {snapshot && snapshot.decisions.length > 0 && (
         <div className="rounded-2xl border border-[#1E2E47] bg-[#111C2E] p-5">

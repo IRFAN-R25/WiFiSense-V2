@@ -5,18 +5,19 @@ import {
   Cpu,
   HardDrive,
   Loader2,
-  Radio,
   RefreshCw,
   ShieldAlert,
+  Upload,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../lib/api'
 import { ReviewStatusBadge, RuleBadge, SourceBadge } from '../components/Badges'
 import { SignalChart } from '../components/SignalChart'
 import { VerificationStateMachine } from '../components/VerificationStateMachine'
+import type { PageId } from '../components/AppShell'
 import type { LiveSnapshot, OverviewResponse } from '../types/api'
 
-export function OverviewPage() {
+export function OverviewPage({ onNavigate }: { onNavigate?: (page: PageId) => void }) {
   const { token } = useAuth()
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null)
@@ -85,14 +86,26 @@ export function OverviewPage() {
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E2E47] bg-[#111C2E] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-cyan-400/40 hover:text-cyan-200"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('datasets')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Upload &amp; Detect
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E2E47] bg-[#111C2E] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-cyan-400/40 hover:text-cyan-200"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {modelMissing && (
@@ -109,13 +122,13 @@ export function OverviewPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-[#1E2E47] bg-[#111C2E] p-5">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Hardware Receiver</span>
-            <Radio className={`h-4 w-4 ${rx.connected ? 'text-emerald-400' : 'text-amber-400'}`} />
+            <span>CSV Data Source</span>
+            <HardDrive className="h-4 w-4 text-emerald-400" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-slate-50">
-            {rx.connected ? 'CONNECTED' : 'PENDING'}
+          <div className="mt-2 text-2xl font-bold text-slate-50">READY</div>
+          <div className="mt-1 font-mono text-[11px] text-slate-400">
+            {snapshot ? snapshot.source_type : 'Manual CSV Upload'} · Software-only
           </div>
-          <div className="mt-1 font-mono text-[11px] text-slate-400">{rx.board}</div>
         </div>
 
         <div className="rounded-2xl border border-[#1E2E47] bg-[#111C2E] p-5">
@@ -123,7 +136,7 @@ export function OverviewPage() {
             <span>Active ML Model</span>
             <Cpu className="h-4 w-4 text-indigo-400" />
           </div>
-          <div className="mt-2 truncate text-lg font-bold text-slate-50" title={overview.active_model.version}>
+          <div className="mt-2 break-all font-mono text-sm font-bold leading-snug text-slate-50">
             {overview.active_model.version}
           </div>
           <div className="mt-1 font-mono text-[11px] text-slate-400">

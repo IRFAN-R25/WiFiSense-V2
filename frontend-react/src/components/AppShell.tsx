@@ -30,7 +30,7 @@ export type PageId =
 
 const NAV_ITEMS: Array<{ id: PageId; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'live', label: 'Live Monitoring', icon: Activity },
+  { id: 'live', label: 'CSI Signal Analysis', icon: Activity },
   { id: 'alerts', label: 'Alerts', icon: Bell },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   { id: 'datasets', label: 'Dataset Management', icon: Database },

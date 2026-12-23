@@ -21,7 +21,7 @@ function DashboardRouter() {
   }
 
   const views: Record<PageId, React.ReactNode> = {
-    overview: <OverviewPage />,
+    overview: <OverviewPage onNavigate={setPage} />,
     live: <LivePage />,
     alerts: <AlertsPage />,
     analytics: <AnalyticsPage />,
