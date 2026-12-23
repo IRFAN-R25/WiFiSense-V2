@@ -159,6 +159,8 @@ verification:
 alerts:
   alert_text: "Suspected fall: human check required"
   duplicate_suppression_seconds: 30.0
+  prolonged_inactivity_seconds: 10.0   # Research-only demo threshold (NOT medically validated)
+  min_sustained_movement_windows: 3    # Prevent brief trailing spikes after a fall from triggering resumed movement
   external_notifications_enabled: false
 
 

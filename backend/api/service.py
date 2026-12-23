@@ -475,6 +475,9 @@ class PipelineService:
             verified_fall_timestamps=verified_fall_timestamps,
             inactivity_threshold=self.ver_cfg.stage2.max_post_event_activity,
             stride_seconds=self.pre_cfg.stride_seconds,
+            prolonged_inactivity_seconds=self.alert_cfg.prolonged_inactivity_seconds,
+            min_sustained_movement_windows=self.alert_cfg.min_sustained_movement_windows,
+            has_incomplete_candidate=(end_s2 is not None),
         )
         live_snap = {
             "session_id": session_id,

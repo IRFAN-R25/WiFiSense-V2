@@ -77,6 +77,8 @@ class AlertConfig(BaseModel):
 
     alert_text: str = REQUIRED_ALERT_TEXT
     duplicate_suppression_seconds: float = Field(default=30.0, ge=0.0)
+    prolonged_inactivity_seconds: float = Field(default=10.0, gt=0.0)
+    min_sustained_movement_windows: int = Field(default=3, ge=1, le=20)
     external_notifications_enabled: bool = False
 
     @model_validator(mode="after")

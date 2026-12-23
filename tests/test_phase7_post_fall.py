@@ -97,6 +97,7 @@ def test_fall_then_inactivity_then_resumed_movement_preserves_alert() -> None:
         verified_fall_timestamps=[recs[1]["timestamp_utc"]],
         inactivity_threshold=0.25,
         stride_seconds=0.5,
+        min_sustained_movement_windows=2,
     )
     states = [e.state for e in entries]
     assert states == [
@@ -183,7 +184,8 @@ def test_incomplete_and_invalid_recordings_do_not_report_false_post_fall_state(t
     )
     assert snap["alerts_raised"] == []
     assert snap["post_fall_status"]["has_suspected_fall"] is False
-    assert snap["post_fall_status"]["status"] == "none"
+    assert snap["post_fall_status"]["status"] == "insufficient_post_fall_data"
+    assert snap["post_fall_status"]["alert_priority"] == "uncertain"
 
     bad_frames = [
         CSIFrame(

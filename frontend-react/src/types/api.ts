@@ -109,6 +109,11 @@ export interface PostFallStatus {
     | 'inactivity_after_event'
     | 'movement_resumed_after_event'
     | 'insufficient_post_fall_data'
+  alert_priority?: 'none' | 'standard' | 'high_priority' | 'uncertain'
+  escalated_due_to_prolonged_inactivity?: boolean
+  prolonged_inactivity_threshold_s?: number
+  max_contiguous_inactivity_s?: number
+  recommended_action?: string
   suspected_fall_at_utc: string | null
   suspected_fall_elapsed_s: number | null
   resumed_at_utc: string | null
@@ -117,6 +122,8 @@ export interface PostFallStatus {
   post_fall_windows: number
   post_fall_movement_windows: number
   post_fall_inactivity_windows: number
+  post_fall_unknown_windows?: number
+  post_fall_transient_windows?: number
   alert_preserved: boolean
   note: string
 }

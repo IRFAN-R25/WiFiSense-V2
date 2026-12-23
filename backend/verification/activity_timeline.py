@@ -30,6 +30,7 @@ ActivityState = Literal[
     "unknown",
     "suspected_fall",
     "post_fall_inactivity",
+    "post_fall_transient",
     "resumed_movement",
     "walking",
     "sitting",
@@ -39,6 +40,8 @@ ActivityState = Literal[
     "empty",
     "fall_like",
 ]
+
+AlertPriorityKind = Literal["none", "standard", "high_priority", "uncertain"]
 
 SUPPORTED_CLASSIFIER_LABELS = {
     "walking",
@@ -73,10 +76,15 @@ class ActivityTimelineEntry(BaseModel):
 
 
 class PostFallStatus(BaseModel):
-    """Separate post-fall movement summary (never clears alerts or claims recovery)."""
+    """Separate post-fall movement & prioritization summary (never clears alerts or claims recovery)."""
 
     has_suspected_fall: bool = False
     status: PostFallStatusKind = "none"
+    alert_priority: AlertPriorityKind = "none"
+    escalated_due_to_prolonged_inactivity: bool = False
+    prolonged_inactivity_threshold_s: float = 10.0
+    max_contiguous_inactivity_s: float = 0.0
+    recommended_action: str = "Normal monitoring — no suspected fall detected."
     suspected_fall_at_utc: Optional[datetime] = None
     suspected_fall_elapsed_s: Optional[float] = None
     resumed_at_utc: Optional[datetime] = None
@@ -85,6 +93,8 @@ class PostFallStatus(BaseModel):
     post_fall_windows: int = 0
     post_fall_movement_windows: int = 0
     post_fall_inactivity_windows: int = 0
+    post_fall_unknown_windows: int = 0
+    post_fall_transient_windows: int = 0
     alert_preserved: bool = False
     note: str = POST_FALL_DISCLAIMER
 
@@ -129,6 +139,9 @@ def build_activity_timeline(
     inactivity_threshold: float,
     stride_seconds: float = 0.5,
     adaptive_movement: bool = True,
+    prolonged_inactivity_seconds: float = 10.0,
+    min_sustained_movement_windows: int = 3,
+    has_incomplete_candidate: bool = False,
 ) -> tuple[list[ActivityTimelineEntry], PostFallStatus]:
     """Build a deterministic, honest timestamped activity timeline and post-fall summary.
 
@@ -161,6 +174,12 @@ def build_activity_timeline(
     post_windows = 0
     post_inact_windows = 0
     post_move_windows = 0
+    post_unknown_windows = 0
+    post_transient_windows = 0
+    current_inact_run = 0
+    max_inact_run = 0
+    pending_move_entries: list[int] = []
+    sustained_move_active = False
     fall_ref_ts = min(verified_fall_timestamps) if verified_fall_timestamps else None
 
     for rec in window_records:
@@ -204,6 +223,9 @@ def build_activity_timeline(
         if fall_seen:
             post_windows += 1
             if insuff:
+                post_unknown_windows += 1
+                current_inact_run = 0
+                pending_move_entries.clear()
                 entries.append(
                     ActivityTimelineEntry(
                         window_id=wid,
@@ -221,6 +243,12 @@ def build_activity_timeline(
                 )
             elif is_low_motion:
                 post_inact_windows += 1
+                current_inact_run += 1
+                max_inact_run = max(max_inact_run, current_inact_run)
+                # Any unconfirmed brief spike before this quiet window remains post_fall_transient
+                if pending_move_entries:
+                    post_transient_windows += len(pending_move_entries)
+                    pending_move_entries.clear()
                 entries.append(
                     ActivityTimelineEntry(
                         window_id=wid,
@@ -237,30 +265,57 @@ def build_activity_timeline(
                     )
                 )
             else:
-                post_move_windows += 1
-                if resumed_ts is None:
-                    resumed_ts = ts
-                    resumed_elapsed = elapsed
-                # Show classifier label in display text only if compatible & non-unknown
-                if compatible_classifier and pred_cls in SUPPORTED_CLASSIFIER_LABELS:
-                    label = f"Resumed movement ({pred_cls})"
-                else:
-                    label = "Resumed movement"
-                entries.append(
-                    ActivityTimelineEntry(
-                        window_id=wid,
-                        timestamp_utc=ts,
-                        elapsed_s=elapsed,
-                        state="resumed_movement",
-                        display_label=label,
-                        source_mode=active_stage1_rule,
-                        mean_abs_diff=round(mad, 4),
-                        quality_score=round(qual, 4),
-                        confidence_score=round(conf, 4),
-                        is_suspected_fall=False,
-                        is_post_fall=True,
-                    )
+                current_inact_run = 0
+                label = (
+                    f"Resumed movement ({pred_cls})"
+                    if compatible_classifier and pred_cls in SUPPORTED_CLASSIFIER_LABELS
+                    else "Resumed movement"
                 )
+                if sustained_move_active:
+                    post_move_windows += 1
+                    entries.append(
+                        ActivityTimelineEntry(
+                            window_id=wid,
+                            timestamp_utc=ts,
+                            elapsed_s=elapsed,
+                            state="resumed_movement",
+                            display_label=label,
+                            source_mode=active_stage1_rule,
+                            mean_abs_diff=round(mad, 4),
+                            quality_score=round(qual, 4),
+                            confidence_score=round(conf, 4),
+                            is_suspected_fall=False,
+                            is_post_fall=True,
+                        )
+                    )
+                else:
+                    pending_move_entries.append(len(entries))
+                    entries.append(
+                        ActivityTimelineEntry(
+                            window_id=wid,
+                            timestamp_utc=ts,
+                            elapsed_s=elapsed,
+                            state="post_fall_transient",
+                            display_label="Brief post-fall motion spike",
+                            source_mode=active_stage1_rule,
+                            mean_abs_diff=round(mad, 4),
+                            quality_score=round(qual, 4),
+                            confidence_score=round(conf, 4),
+                            is_suspected_fall=False,
+                            is_post_fall=True,
+                        )
+                    )
+                    if len(pending_move_entries) >= min_sustained_movement_windows:
+                        sustained_move_active = True
+                        first_idx = pending_move_entries[0]
+                        if resumed_ts is None:
+                            resumed_ts = entries[first_idx].timestamp_utc
+                            resumed_elapsed = entries[first_idx].elapsed_s
+                        for p_idx in pending_move_entries:
+                            entries[p_idx].state = "resumed_movement"
+                            entries[p_idx].display_label = label
+                        post_move_windows += len(pending_move_entries)
+                        pending_move_entries.clear()
             continue
 
         # Pre-fall / normal recording windows
@@ -293,19 +348,73 @@ def build_activity_timeline(
             )
         )
 
-    if not fall_seen:
-        return entries, PostFallStatus(has_suspected_fall=False, status="none")
+    if pending_move_entries:
+        post_transient_windows += len(pending_move_entries)
 
-    if post_windows == 0:
+    if not fall_seen:
+        if has_incomplete_candidate:
+            return entries, PostFallStatus(
+                has_suspected_fall=False,
+                status="insufficient_post_fall_data",
+                alert_priority="uncertain",
+                prolonged_inactivity_threshold_s=prolonged_inactivity_seconds,
+                recommended_action=(
+                    "UNCERTAIN — recording ended or signal degraded before Stage 2 verification "
+                    "completed. Do not assume inactivity or recovery."
+                ),
+            )
+        return entries, PostFallStatus(
+            has_suspected_fall=False,
+            status="none",
+            alert_priority="none",
+            prolonged_inactivity_threshold_s=prolonged_inactivity_seconds,
+            recommended_action="Normal monitoring — no suspected fall detected.",
+        )
+
+    max_contig_inact_s = round(max_inact_run * stride_seconds, 2)
+    valid_post_windows = post_inact_windows + post_move_windows + post_transient_windows
+    escalated = max_contig_inact_s >= prolonged_inactivity_seconds
+
+    if post_windows == 0 or post_unknown_windows > valid_post_windows:
         pf_status: PostFallStatusKind = "insufficient_post_fall_data"
+        priority: AlertPriorityKind = "uncertain"
+        rec_action = (
+            "UNCERTAIN — insufficient valid post-fall signal. Do not assume inactivity or recovery; "
+            "human check recommended."
+        )
+    elif escalated:
+        pf_status = (
+            "movement_resumed_after_event" if post_move_windows > 0 else "inactivity_after_event"
+        )
+        priority = "high_priority"
+        rec_action = (
+            f"HIGH PRIORITY — prolonged post-fall inactivity ({max_contig_inact_s:.1f}s >= "
+            f"{prolonged_inactivity_seconds:.1f}s research demo threshold, not medically validated). "
+            "Immediate human check recommended."
+        )
     elif post_move_windows > 0:
         pf_status = "movement_resumed_after_event"
+        priority = "standard"
+        rec_action = (
+            "Human review recommended — sustained movement resumed after suspected fall. "
+            "Original alert is preserved; this does not indicate medical recovery."
+        )
     else:
         pf_status = "inactivity_after_event"
+        priority = "standard"
+        rec_action = (
+            "Human review recommended — inactivity observed after suspected fall "
+            f"(< {prolonged_inactivity_seconds:.1f}s escalation threshold)."
+        )
 
     return entries, PostFallStatus(
         has_suspected_fall=True,
         status=pf_status,
+        alert_priority=priority,
+        escalated_due_to_prolonged_inactivity=escalated,
+        prolonged_inactivity_threshold_s=prolonged_inactivity_seconds,
+        max_contiguous_inactivity_s=max_contig_inact_s,
+        recommended_action=rec_action,
         suspected_fall_at_utc=fall_ts,
         suspected_fall_elapsed_s=fall_elapsed,
         resumed_at_utc=resumed_ts,
@@ -314,6 +423,8 @@ def build_activity_timeline(
         post_fall_windows=post_windows,
         post_fall_movement_windows=post_move_windows,
         post_fall_inactivity_windows=post_inact_windows,
+        post_fall_unknown_windows=post_unknown_windows,
+        post_fall_transient_windows=post_transient_windows,
         alert_preserved=True,
         note=POST_FALL_DISCLAIMER,
     )
