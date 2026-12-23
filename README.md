@@ -197,3 +197,30 @@ Wifisense/
 | DUL HIFUL L | `7376252AL123` | Machine Learning and Fall Detection |
 | MOHAMED IRFAN R | `7376252AD242` | Temporal Verification and Alert Hardware |
 | Amshini S | `7376252AL109` | Dashboard, Event Logging and System Integration |
+
+---
+
+## 12. WiFiSense V2 (React Dashboard, Post-Fall Tracking & Alert Prioritization)
+
+- **Primary UI (React + Vite + TypeScript + Tailwind):**
+  ```powershell
+  cd frontend-react
+  npm install
+  npm run dev
+  # Opens on http://127.0.0.1:5173 (proxies /api -> http://127.0.0.1:8000)
+  ```
+- **Backend & Fallback UI:**
+  - FastAPI backend: `.\scripts\start_backend.ps1` (`http://127.0.0.1:8000`)
+  - Streamlit fallback: `.\scripts\start_frontend.ps1` (`http://127.0.0.1:8501`)
+- **Quick Demonstration Steps (Software-Only CSV Analysis):**
+  1. Start backend (`:8000`) and React frontend (`:5173`).
+  2. Sign in with your local `.env` `admin` account.
+  3. On **Overview**, select a CSV source type (`PUBLIC DATASET` or `SIMULATED`) and click **Upload & Detect**.
+  4. Review the **CSI Signal Graph** (suspected fall & resumed-movement highlights), **Two-Stage Verification State Machine**, **Post-Fall Movement & Alert Priority** card (`NORMAL`, `STANDARD ALERT`, `HIGH PRIORITY`, `UNCERTAIN`), and **Timestamped Activity Timeline**.
+  5. Open **Alerts** to acknowledge and review events (`confirmed` / `false_alarm` / `uncertain`); open **Model Management** to verify SHA-256 hashes, switch, or roll back bundles.
+- **Verified Benchmarks & Status:**
+  - **Zenodo 7791532** (`PUBLIC DATASET`, `svm_rbf`, 3 classes, no fall class): Macro F1 `0.7902`, Balanced Acc `0.7947` (pipeline verification only).
+  - **RS2002/WiFall** (`PUBLIC DATASET`, `random_forest`, 10-fold LOPO, single room): Pooled Acc `0.5792`, Macro F1 `0.4494`, `fall_like` Recall `0.8221`, Non-Fall FPR `0.3866`.
+  - **Post-Fall Prioritization (Phase 8):** Research-only `prolonged_inactivity_seconds: 10.0` (not medically validated) and `min_sustained_movement_windows: 3` (filters brief trailing spikes).
+  - **Automated Tests:** `70/70` backend `pytest` + `5/5` frontend `vitest` (`75/75` passing).
+  - **Known Limitations:** Real ESP32-S3 hardware validation, raw phase, and real-world continuous fall detection accuracy remain `PENDING`. Keep `RS2002/WiFall` data and derived models private.
