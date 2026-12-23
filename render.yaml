@@ -1,0 +1,35 @@
+# Render Blueprint for WiFiSense V2 FastAPI Backend
+# Note: Trained `.joblib` model bundles are git-ignored; on Render the backend
+# runs cleanly in `signal_only` fallback mode with zero fabricated classifications.
+# Storage on Render free tier is ephemeral (`/tmp/wifisense`); attach a Persistent
+# Disk in Render if you need SQLite/upload persistence across redeploys.
+
+services:
+  - type: web
+    name: wifisense-v2-api
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn backend.api.app:create_app --factory --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: WIFISENSE_ENV
+        value: production
+      - key: WIFISENSE_DEV_MODE
+        value: "false"
+      - key: WIFISENSE_SECRET_KEY
+        generateValue: true
+      - key: WIFISENSE_ADMIN_USER
+        value: admin
+      - key: WIFISENSE_ADMIN_PASSWORD
+        sync: false
+      - key: WIFISENSE_ALLOWED_ORIGINS
+        sync: false
+      - key: WIFISENSE_DB_PATH
+        value: /tmp/wifisense/wifisense.db
+      - key: WIFISENSE_DATASETS_DIR
+        value: /tmp/wifisense/datasets

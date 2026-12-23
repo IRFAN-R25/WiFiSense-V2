@@ -98,12 +98,17 @@ def create_app(
     """Create and configure the hardened FastAPI instance owning Wi-FiSense."""
     load_dotenv(override=False)
     resolved_db = db_path if db_path is not None else os.environ.get("WIFISENSE_DB_PATH", "datasets/wifisense.db")
+    resolved_datasets = (
+        datasets_dir
+        if str(datasets_dir) != "datasets"
+        else os.environ.get("WIFISENSE_DATASETS_DIR", "datasets")
+    )
     app = FastAPI(title="Wi-FiSense API", version="0.7.0", docs_url=None, redoc_url=None)
     svc = PipelineService(
         db_path=resolved_db,
         config_path=config_path,
         models_dir=models_dir,
-        datasets_dir=datasets_dir,
+        datasets_dir=resolved_datasets,
         evaluation_dir=evaluation_dir,
     )
     secret_key, ephemeral_secret = resolve_secret_key()
