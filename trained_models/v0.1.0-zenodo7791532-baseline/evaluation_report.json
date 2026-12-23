@@ -1,6 +1,6 @@
 {
   "selected_model": "svm_rbf",
-  "rationale": "Selected svm_rbf as the Phase 4 baseline because it achieved macro F1=0.7902 and balanced accuracy=0.7947 on 414 unseen test windows (6 sessions), with accepted-sample accuracy=0.8333 at rejection rate=0.2899, mean inference latency=6.309 ms/window (p95=8.341 ms), and serialized bundle size=1358483 bytes (compared to random_forest achieved macro F1=0.4571, mean latency=13.281 ms/window, size=2373147 bytes). Scope note: PIPELINE VERIFICATION, NOT ACTIVITY ACCURACY — Zenodo 7791532 walking, standing, and empty traces are three separate single-archive recordings without participant/session metadata, so a classifier may learn recording-session conditions rather than pure activity dynamics..",
+  "rationale": "Selected svm_rbf as the Phase 4 baseline because it achieved macro F1=0.7902 and balanced accuracy=0.7947 on 414 unseen test windows (6 sessions), with accepted-sample accuracy=0.8333 at rejection rate=0.2899, mean inference latency=16.268 ms/window (p95=21.467 ms), and serialized bundle size=1358483 bytes (compared to random_forest achieved macro F1=0.4571, mean latency=27.930 ms/window, size=2373147 bytes). Scope note: PIPELINE VERIFICATION, NOT ACTIVITY ACCURACY — Zenodo 7791532 walking, standing, and empty traces are three separate single-archive recordings without participant/session metadata, so a classifier may learn recording-session conditions rather than pure activity dynamics..",
   "models": {
     "random_forest": {
       "model_name": "random_forest",
@@ -129,9 +129,9 @@
           0
         ]
       ],
-      "latency_mean_ms": 13.2815,
-      "latency_p95_ms": 24.5823,
-      "throughput_windows_per_sec": 21371.6,
+      "latency_mean_ms": 27.9304,
+      "latency_p95_ms": 39.4822,
+      "throughput_windows_per_sec": 7425.78,
       "model_size_bytes": 2373147,
       "repeated_split_spread": {
         "n_repeats": 3,
@@ -311,9 +311,9 @@
           0
         ]
       ],
-      "latency_mean_ms": 6.3088,
-      "latency_p95_ms": 8.3411,
-      "throughput_windows_per_sec": 16411.51,
+      "latency_mean_ms": 16.2682,
+      "latency_p95_ms": 21.4667,
+      "throughput_windows_per_sec": 6745.44,
       "model_size_bytes": 1358483,
       "repeated_split_spread": {
         "n_repeats": 3,

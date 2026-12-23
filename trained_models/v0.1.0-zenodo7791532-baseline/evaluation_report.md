@@ -8,7 +8,7 @@
 
 **Selected Baseline:** `svm_rbf`
 
-Selected svm_rbf as the Phase 4 baseline because it achieved macro F1=0.7902 and balanced accuracy=0.7947 on 414 unseen test windows (6 sessions), with accepted-sample accuracy=0.8333 at rejection rate=0.2899, mean inference latency=6.309 ms/window (p95=8.341 ms), and serialized bundle size=1358483 bytes (compared to random_forest achieved macro F1=0.4571, mean latency=13.281 ms/window, size=2373147 bytes). Scope note: PIPELINE VERIFICATION, NOT ACTIVITY ACCURACY — Zenodo 7791532 walking, standing, and empty traces are three separate single-archive recordings without participant/session metadata, so a classifier may learn recording-session conditions rather than pure activity dynamics..
+Selected svm_rbf as the Phase 4 baseline because it achieved macro F1=0.7902 and balanced accuracy=0.7947 on 414 unseen test windows (6 sessions), with accepted-sample accuracy=0.8333 at rejection rate=0.2899, mean inference latency=16.268 ms/window (p95=21.467 ms), and serialized bundle size=1358483 bytes (compared to random_forest achieved macro F1=0.4571, mean latency=27.930 ms/window, size=2373147 bytes). Scope note: PIPELINE VERIFICATION, NOT ACTIVITY ACCURACY — Zenodo 7791532 walking, standing, and empty traces are three separate single-archive recordings without participant/session metadata, so a classifier may learn recording-session conditions rather than pure activity dynamics..
 
 ## Dataset Split Summary
 
@@ -20,8 +20,8 @@ Selected svm_rbf as the Phase 4 baseline because it achieved macro F1=0.7902 and
 
 | Model | Macro F1 | Balanced Acc | Raw Acc (95% Wilson CI) | Rejection Rate | Accepted Acc | Latency Mean / p95 (ms) | Throughput (win/s) | Model Size (bytes) |
 | --- | ---: | ---: | --- | ---: | ---: | --- | ---: | ---: |
-| `random_forest` | 0.4571 | 0.5048 | 0.5048 (0.4568-0.5527) | 0.8961 | 0.6744 | 13.281 / 24.582 | 21371.6 | 2373147 |
-| `svm_rbf` | 0.7902 | 0.7947 | 0.7947 (0.7532-0.8308) | 0.2899 | 0.8333 | 6.309 / 8.341 | 16411.5 | 1358483 |
+| `random_forest` | 0.4571 | 0.5048 | 0.5048 (0.4568-0.5527) | 0.8961 | 0.6744 | 27.930 / 39.482 | 7425.8 | 2373147 |
+| `svm_rbf` | 0.7902 | 0.7947 | 0.7947 (0.7532-0.8308) | 0.2899 | 0.8333 | 16.268 / 21.467 | 6745.4 | 1358483 |
 
 ## Per-Class Metrics — `random_forest`
 

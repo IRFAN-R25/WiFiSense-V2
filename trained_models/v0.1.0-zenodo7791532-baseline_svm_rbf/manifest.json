@@ -1,14 +1,14 @@
 {
   "version": "v0.1.0-zenodo7791532-baseline-svm_rbf",
-  "created_at_utc": "2026-12-19T12:29:12.260496+00:00",
+  "created_at_utc": "2026-12-23T04:13:56.874430+00:00",
   "hash_algorithm": "sha256",
   "files": {
-    "feature_config.json": "cf9790617dc96624c10f993815875471e8cbb438178c27457f4d8c7f427abca4",
-    "model.joblib": "1f93b201a528c0e624fd788174bfc5adc160cbb18ff18a16b98ac43d6daa214e",
-    "preprocessing_config.json": "ba0217f5fe6b544db3f8983de6934b65aec932f93c32e77275ca7f81c5d83b85",
-    "selected_features.json": "eb71608f59593a3e6e6d54d54e2d492911def19da3f0e033cf1330221708cf95",
-    "split_manifest.json": "f3267152317ad276dbd71bf9cb4670a768bb9ae4f5f40285e24301446d671f7b",
-    "thresholds.json": "ac26d6c5ee2e52b4ff930dfb30bb358944673fca9ed525247fb79f55e6a7f5c6",
-    "training_metadata.json": "5cd2e8d1cb4adc6a238cde98e4cbe4b39155c3b9293e9dfcbf8edfbfe788af2a"
+    "feature_config.json": "01494065317addee460ae90089966a8902cd82801fa8e2aac670c400a1a72570",
+    "model.joblib": "1a86107b2a70ce8c037f35b7d9cdaac67c47edbe3cbe078170a36f386a9e2431",
+    "preprocessing_config.json": "39f4e8d89b96f2303bfaca2b352ce0412e7b5e93b31b72beb8d29500910d5d6b",
+    "selected_features.json": "09a0481a6c22df0d45e97f46a291113aaf1aa14c22294930a5e522917d8a1050",
+    "split_manifest.json": "417f5d1bb3934ed288078cb94d47bc30f624f3ea6d31168c4cd554a1bace5fc2",
+    "thresholds.json": "3d6c1df529646e0cc398f9b82579e08228e755e46830ca1abb4cba614646d4bc",
+    "training_metadata.json": "2db927b0f45114ee457ee56047d4bd2592e321f00e2a5bb142735905fca23350"
   }
 }

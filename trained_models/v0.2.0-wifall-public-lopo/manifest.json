@@ -1,16 +1,16 @@
 {
   "version": "v0.2.0-wifall-public-lopo",
-  "created_at_utc": "2026-12-19T15:07:09.433894+00:00",
+  "created_at_utc": "2026-12-23T04:14:45.660539+00:00",
   "hash_algorithm": "sha256",
   "files": {
-    "evaluation_report.json": "f7a26d04d77a7e7fb0b79caa6567feaf3cfcfea44ec44f8981a05249d783c6cd",
-    "evaluation_report.md": "9157553186fcf7a59fa88173bbe7c37c50baa190905624715b0c80fbd69151a1",
-    "feature_config.json": "cf9790617dc96624c10f993815875471e8cbb438178c27457f4d8c7f427abca4",
-    "model.joblib": "8ffa2ef0e33c738ca91dbe8c5c9dce9fd7f721d0fffd7fb3fc5a1e57b9c8146a",
-    "preprocessing_config.json": "ba0217f5fe6b544db3f8983de6934b65aec932f93c32e77275ca7f81c5d83b85",
-    "selected_features.json": "6704924caeb23259188264e1980d59a6cce9a1b1e1291ef1a99e9fa39223afba",
-    "split_manifest.json": "79ae26b61626402e75a647be8746d85e66b07a0daa047f76eb21ea2824f2bcea",
-    "thresholds.json": "e3a65a37864b77f717576849a6ec8c4f80fc2f88a6a7e23620f6e32d2f2fe598",
-    "training_metadata.json": "023b76483be0b5bfa69067538473ece45e77637cf70eeb1372f779517ce2a30d"
+    "evaluation_report.json": "77c343d53913b4bb24779aee57d96a1b6695b972118ac6188b286c28b021a14a",
+    "evaluation_report.md": "e7daac52220b3c86f4108a9355c932d030ff4e5b938debdc9e38162879a2a390",
+    "feature_config.json": "01494065317addee460ae90089966a8902cd82801fa8e2aac670c400a1a72570",
+    "model.joblib": "0b12044d3641070e373823bd6ad871f0cf4a3c117abfe1e19b07a39c1f6ce570",
+    "preprocessing_config.json": "39f4e8d89b96f2303bfaca2b352ce0412e7b5e93b31b72beb8d29500910d5d6b",
+    "selected_features.json": "bacb6d8cf85b850f73df83a7b9f8989181ccab0f6435b9a0be3e46991691219d",
+    "split_manifest.json": "2ba17b4109484369d17f6a12b36ba74e139e651610ad13184f7306129641fe01",
+    "thresholds.json": "91907343d95623881322861b16c791d5889b367f5a842968a307d1171f88c934",
+    "training_metadata.json": "8ff6aad2051d36be2933847e4fa34a8cc963009e286d2ac7557ed17d6da80d50"
   }
 }

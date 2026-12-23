@@ -1,6 +1,6 @@
 {
   "selected_model": "random_forest",
-  "rationale": "Selected random_forest as the Phase 4 baseline because it achieved macro F1=0.5045 and balanced accuracy=0.5149 on 75 unseen test windows (32 sessions), with accepted-sample accuracy=0.7647 at rejection rate=0.3200, mean inference latency=15.526 ms/window (p95=19.268 ms), and serialized bundle size=N/A bytes (compared to svm_rbf achieved macro F1=0.4296, mean latency=12.002 ms/window, size=N/A bytes). Scope note: PUBLIC DATASET (WiFall: RS2002/WiFall, ESP32-S3 52 subcarriers, single meeting room, 10 people ID0-ID9). NOT evidence of performance on user's own ESP32-S3 boards, rooms, or unseen environments. REAL hardware & continuous fall-detection results remain PENDING..",
+  "rationale": "Selected random_forest as the Phase 4 baseline because it achieved macro F1=0.5045 and balanced accuracy=0.5149 on 75 unseen test windows (32 sessions), with accepted-sample accuracy=0.7647 at rejection rate=0.3200, mean inference latency=7.242 ms/window (p95=9.034 ms), and serialized bundle size=N/A bytes (compared to svm_rbf achieved macro F1=0.4296, mean latency=4.422 ms/window, size=N/A bytes). Scope note: PUBLIC DATASET (WiFall: RS2002/WiFall, ESP32-S3 52 subcarriers, single meeting room, 10 people ID0-ID9). NOT evidence of performance on user's own ESP32-S3 boards, rooms, or unseen environments. REAL hardware & continuous fall-detection results remain PENDING..",
   "models": {
     "random_forest": {
       "model_name": "random_forest",
@@ -150,9 +150,9 @@
           0
         ]
       ],
-      "latency_mean_ms": 15.5259,
-      "latency_p95_ms": 19.2684,
-      "throughput_windows_per_sec": 2414.75,
+      "latency_mean_ms": 7.2423,
+      "latency_p95_ms": 9.0342,
+      "throughput_windows_per_sec": 6075.78,
       "model_size_bytes": null,
       "repeated_split_spread": null,
       "rejection_tradeoff_curve": [
@@ -347,9 +347,9 @@
           0
         ]
       ],
-      "latency_mean_ms": 12.0015,
-      "latency_p95_ms": 16.065,
-      "throughput_windows_per_sec": 2764.25,
+      "latency_mean_ms": 4.422,
+      "latency_p95_ms": 5.6403,
+      "throughput_windows_per_sec": 5697.79,
       "model_size_bytes": null,
       "repeated_split_spread": null,
       "rejection_tradeoff_curve": [
