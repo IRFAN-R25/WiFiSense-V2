@@ -19,6 +19,7 @@ __pycache__/
 datasets/raw/
 datasets/public/
 datasets/recordings/
+datasets/uploads/
 datasets/backups/
 trained_models/**/*.joblib
 trained_models/**/*.pt
